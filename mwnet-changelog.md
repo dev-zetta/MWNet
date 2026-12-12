@@ -1,3 +1,16 @@
+1.1.0 (Linux x86_64 stable)
+--------------------------
+
+Published December 12, 2026 on OpenMW 0.52-rc2 (`6faeafe1b6`), retaining protocol 13. The [1.1.0 AI delta review](docs/release-evidence/2026-12-12-1.1.0-ai-review.md) and [1.1.0 release validation](docs/release-evidence/2026-12-12-1.1.0-release.md) record the audited changes, Docker-isolated acceptance runs, CI results and public download hashes. Windows and macOS remain experimental.
+
+* Merge upstream `openmw/openmw-52` through `openmw-52-rc2` (`6faeafe1b6`, Lua API revision 166), adapting MWNet weather, class major/minor skill splits, weapon type `ESM::RefId` records, `GNUInstallDirs` target installation rules and launcher localization while preserving protocol 13 wire compatibility.
+* Adopt upstream dependency pins from `ca74c2a0f3` (`VCPKG_TAG=2026-11-05` across Windows, Linux and macOS CI scripts, and OpenSceneGraph `e568aace1e62de021df9955c62429cbe55516fd3`).
+* Harden account authentication, identity and rate limiting: enforce 1-to-1 filename-safe canonical account names, constant-time missing-account Argon2id verification, concurrent login rejection, IPv6 `/64` authentication and directory rate-limit normalization, stack-allocated `noexcept` handshake transcripts and atomic owner-only trust-store writes.
+* Strengthen server authority and protocol decoding: pin player display names to the authenticated account, restrict character-creation mutations and pre-spawn broadcasts, enforce cumulative per-level attribute/modifier bounds, block `REPLY_TO_REQUEST` overwrites of seeded containers, add a 2-second cell-authority handoff grace window, wire `ChatRateLimiter` into chat processing and reset per-entry object/worldstate decode structs.
+* Harden Lua native dispatchers and CoreScripts against non-string coercions, dangling timer string pointers, out-of-bounds equipment/index lookups, map-tile path traversal or persistence queue exhaustion, nil GUI actions and unvalidated dynamic record submissions.
+* Improve transport, directory and client stability: serialize GameNetworkingSockets callbacks with weak-owner lifetime tracking, preserve `Disconnected` events under queue pressure, bound per-connection snapshot subjects, harden `mwnet-directory` probe/accept backoff and `X-Real-IP` proxy trust, fix client `PtrRegistry` content vs generated `RefNum` lifetimes and skip unindexed local refs in `ObjectList::addAllContainers`.
+* Expand SPDX SBOM generation to 33 packages, fix Boost 1.89+/SQLite3/Windows CMake rules and helper scripts, and adopt Docker-first release validation without requiring live NUC hardware deployment.
+
 1.0.0 (Linux x86_64 stable)
 --------------------------
 

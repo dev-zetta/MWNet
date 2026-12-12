@@ -202,7 +202,7 @@ function OnServerInit()
 
     mwnet.LogMessage(enumerations.log.INFO, "Called \"OnServerInit\"")
 
-    local expectedVersionPrefix = "1.0.0"
+    local expectedVersionPrefix = "1.1.0"
     local serverVersion = mwnet.GetServerVersion()
 
     if string.sub(serverVersion, 1, string.len(expectedVersionPrefix)) ~= expectedVersionPrefix then

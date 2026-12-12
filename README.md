@@ -5,10 +5,10 @@ MWNet is an independent, open-source multiplayer fork of [TES3MP](https://github
 
 Stock OpenMW 0.52 is a single-player engine. MWNet adds a dedicated server, a multiplayer client, encrypted direct connections, synchronized gameplay systems, and a server-side Lua API.
 
-* MWNet version: 1.0.0 (Linux x86_64 stable)
-* OpenMW base version: 0.52.0
+* MWNet version: 1.1.0 (Linux x86_64 stable)
+* OpenMW base version: 0.52.0 (openmw-52-rc2)
 * Network protocol version: 13
-* License: GPLv3 with inherited additional terms (see [LICENSE](LICENSE) and the recorded [AI licensing assessment](docs/release-evidence/2026-10-30-ai-review.md))
+* License: GPLv3 with inherited additional terms (see [LICENSE](LICENSE), the [initial AI licensing assessment](docs/release-evidence/2026-10-30-ai-review.md) and the [1.1.0 delta review](docs/release-evidence/2026-12-12-1.1.0-ai-review.md))
 * Upstream engine: [OpenMW on GitLab](https://gitlab.com/OpenMW/openmw)
 * Maintainer: Gabriel Max ([dev-zetta](https://github.com/dev-zetta))
 * Source code and issue tracker: [dev-zetta/MWNet on GitHub](https://github.com/dev-zetta/MWNet)
@@ -16,9 +16,9 @@ Stock OpenMW 0.52 is a single-player engine. MWNet adds a dedicated server, a mu
 Current status
 --------------
 
-MWNet 1.0.0 is the Linux x86_64 stable client/server release on OpenMW 0.52. Protocol 13 identifies the MWNet client/server pair and is intentionally incompatible with pre-rebrand clients, servers, and discovery signatures.
+MWNet 1.1.0 is the Linux x86_64 stable client/server release on OpenMW 0.52 (`openmw-52-rc2`). Protocol 13 identifies the MWNet client/server pair and is intentionally incompatible with pre-rebrand clients, servers, and discovery signatures.
 
-[Download Linux 1.0.0](https://github.com/dev-zetta/MWNet/releases/tag/v1.0.0), verify `SHA256SUMS`, and follow the included `RELEASE.txt` and dependency instructions. The package uses the Ubuntu 24.04 system-library environment and requires your own Morrowind data. The [stable candidate evidence](docs/release-evidence/2026-11-05-stable-candidate.md), [verified NUC deployment](docs/release-evidence/2026-11-05-stable-deployment.md) and [public release verification](docs/release-evidence/2026-11-05-stable-release.md) identify exact artifacts and acceptance scope. The [autonomous gameplay procedure](docs/AUTOMATED_GAMEPLAY.md) drives the rendered client without operator gameplay.
+[Download Linux 1.1.0](https://github.com/dev-zetta/MWNet/releases/tag/v1.1.0), verify `SHA256SUMS`, and follow the included `RELEASE.txt` and dependency instructions. The package uses the Ubuntu 24.04 system-library environment and requires your own Morrowind data. The [1.1.0 AI delta review](docs/release-evidence/2026-12-12-1.1.0-ai-review.md) and [1.1.0 release verification](docs/release-evidence/2026-12-12-1.1.0-release.md) (building on the [1.0.0 release evidence](docs/release-evidence/2026-11-05-stable-release.md)) identify exact artifacts and acceptance scope. The [autonomous gameplay procedure](docs/AUTOMATED_GAMEPLAY.md) drives the rendered client without operator gameplay.
 
 Windows and Intel/Apple Silicon macOS packages remain experimental; older packages are available in [releases](https://github.com/dev-zetta/MWNet/releases). Linux acceptance does not qualify populated sixteen-player gameplay capacity, physical audio playback or every mod/hardware combination; the recorded overnight workload uses synthetic peers.
 
