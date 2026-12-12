@@ -38,7 +38,7 @@ namespace Resource
 
 namespace SceneUtil
 {
-    class KeyframeHolder;
+    struct KeyframeHolder;
     class KeyframeController;
     class LightSource;
     class LightListCallback;
@@ -77,14 +77,17 @@ namespace MWRender
     class PartHolder
     {
     public:
-        PartHolder(osg::ref_ptr<osg::Node> node);
+        PartHolder(osg::ref_ptr<osg::Node> node, VFS::Path::NormalizedView model);
 
         ~PartHolder();
 
         const osg::ref_ptr<osg::Node>& getNode() const { return mNode; }
 
+        const VFS::Path::Normalized& getModel() const { return mModel; }
+
     private:
         osg::ref_ptr<osg::Node> mNode;
+        VFS::Path::Normalized mModel;
 
         void operator=(const PartHolder&);
         PartHolder(const PartHolder&);
@@ -101,7 +104,7 @@ namespace MWRender
         std::string mBoneName;
     };
 
-    class Animation : public osg::Referenced
+    class Animation
     {
     public:
         using BlendMask = MWRender::BlendMask;
@@ -120,7 +123,7 @@ namespace MWRender
 
         void setTextKeyListener(TextKeyListener* listener);
 
-        virtual bool updateCarriedLeftVisible(const int weaptype) const { return false; }
+        virtual bool updateCarriedLeftVisible(ESM::RefId weaptype) const { return false; }
 
         typedef std::unordered_map<std::string, osg::ref_ptr<osg::MatrixTransform>, Misc::StringUtils::CiHash,
             Misc::StringUtils::CiEqual>
@@ -316,7 +319,7 @@ namespace MWRender
         inline osg::Callback* handleBlendTransform(const osg::ref_ptr<osg::Node>& node,
             osg::ref_ptr<SceneUtil::KeyframeController> keyframeController,
             std::map<osg::ref_ptr<osg::Node>, osg::ref_ptr<ControllerType>>& blendControllers,
-            const AnimBlendStateData& stateData, const osg::ref_ptr<const SceneUtil::AnimBlendRules>& blendRules,
+            const AnimBlendStateData& stateData, const std::shared_ptr<const SceneUtil::AnimBlendRules>& blendRules,
             const AnimState& active);
 
         void animationEnded(AnimState& state) const;
@@ -430,6 +433,8 @@ namespace MWRender
         /// Get the absolute position in the animation track of the text key
         float getTextKeyTime(std::string_view textKey) const;
 
+        void getTextKeyMaps(std::vector<const SceneUtil::TextKeyMap*>& out) const;
+
         /// Get the current absolute position in the animation track for the animation that is currently playing from
         /// the given group.
         float getCurrentTime(std::string_view groupname) const;
@@ -452,6 +457,14 @@ namespace MWRender
         /// Return a node with the specified name, or nullptr if not existing.
         /// @note The matching is case-insensitive.
         const osg::Node* getNode(std::string_view name) const;
+
+        bool hasNode(std::string_view name) const { return getNode(name) != nullptr; }
+
+        /// Return the world transform of the node with the specified name, or nothing if not existing.
+        std::optional<osg::Matrixf> getNodeWorldTransform(std::string_view name) const;
+
+        /// Return the world transform of the head: the "Head" node if there is one, otherwise "Bip01 Head".
+        std::optional<osg::Matrixf> getHeadWorldTransform() const;
 
         MWWorld::MovementDirectionFlags getSupportedMovementDirections(
             std::span<const std::string_view> prefixes) const;

@@ -33,6 +33,15 @@
 -- @usage
 -- content.apparatuses.records.BetterAlembic = { template = content.apparatuses.records.MyAlembic, quality = 10 }
 
+--- @{#AttributeContent}: Attribute manipulation.
+-- @field [parent=#content] #AttributeContent attributes
+
+---
+-- A mutable list of all @{openmw.core#AttributeRecord}s.
+-- @field [parent=#AttributeContent] #list<openmw.core#AttributeRecord> records
+-- @usage
+-- content.attributes.records.MyAttribute = { name = 'Toddhood', description = 'n% of the power to reach Bethesda.', werewolfValue = 100 }
+
 --- @{#BookContent}: Book manipulation.
 -- @field [parent=#content] #BookContent books
 
@@ -204,6 +213,15 @@
 -- @usage
 -- content.repairs.records.MyRepair = { template = content.repairs.records['hammer_repair'], name = 'Hammer Time' }
 
+--- @{#SkillContent}: Skill manipulation.
+-- @field [parent=#content] #SkillContent skills
+
+---
+-- A mutable list of all @{openmw.core#SkillRecord}s.
+-- @field [parent=#SkillContent] #list<openmw.core#SkillRecord> records
+-- @usage
+-- content.skills.records.MySkill = { name = 'C++', werewolfValue = 0, attribute = 'MyAttribute', specialization = 'magic' }
+
 --- @{#SpellContent}: Spell manipulation.
 -- @field [parent=#content] #SpellContent spells
 
@@ -233,5 +251,14 @@
 -- @field [parent=#SoundContent] #list<openmw.core#SoundRecord> records
 -- @usage
 -- content.sounds.records.MySound = { template = content.sounds.records['MournDayAmb'], fileName = 'sound/fx/funny.wav' }
+
+--- @{#WeatherContent}: Weather manipulation.
+-- @field [parent=#content] #WeatherContent weathers
+
+---
+-- A mutable list of all @{openmw.core#WeatherRecord}s.
+-- @field [parent=#WeatherContent] #list<openmw.core#WeatherRecord> records
+-- @usage
+-- content.weathers.records.MyWeather = { template = content.weathers.records['snow'], particleEffect = 'meshes/fire_small.nif' }
 
 return nil

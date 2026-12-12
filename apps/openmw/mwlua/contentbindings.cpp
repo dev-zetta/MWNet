@@ -28,11 +28,14 @@
 #include "magictypebindings.hpp"
 #include "racebindings.hpp"
 #include "soundbindings.hpp"
+#include "stats.hpp"
 #include "types/modelproperty.hpp"
 #include "types/types.hpp"
+#include "weatherbindings.hpp"
 
 #include "../mwbase/environment.hpp"
 #include "../mwworld/esmstore.hpp"
+#include "../mwworld/weather.hpp"
 
 namespace
 {
@@ -40,6 +43,12 @@ namespace
     struct MutableStore
     {
         MWWorld::Store<T>& mStore;
+    };
+
+    template <>
+    struct MutableStore<MWWorld::Weather>
+    {
+        MWWorld::WeatherStore& mStore;
     };
 
     template <class T>
@@ -285,6 +294,15 @@ namespace MWLua
             return LuaUtil::makeReadOnly(api);
         }
 
+        sol::table initAttributeBindings(sol::state_view& lua, MWWorld::Store<ESM::Attribute>& store)
+        {
+            addRecordStoreBindings<ESM::Attribute>(lua, &MWLua::tableToAttribute);
+            addMutableAttributeType(lua);
+            sol::table api(lua, sol::create);
+            api["records"] = MutableStore<ESM::Attribute>{ store };
+            return LuaUtil::makeReadOnly(api);
+        }
+
         sol::table initBookBindings(sol::state_view& lua, MWWorld::Store<ESM::Book>& store)
         {
             addRecordStoreBindings<ESM::Book>(lua, &MWLua::tableToBook);
@@ -449,6 +467,15 @@ namespace MWLua
             return LuaUtil::makeReadOnly(api);
         }
 
+        sol::table initSkillBindings(sol::state_view& lua, MWWorld::Store<ESM::Skill>& store)
+        {
+            addRecordStoreBindings<ESM::Skill>(lua, &MWLua::tableToSkill);
+            addMutableSkillType(lua);
+            sol::table api(lua, sol::create);
+            api["records"] = MutableStore<ESM::Skill>{ store };
+            return LuaUtil::makeReadOnly(api);
+        }
+
         sol::table initSpellBindings(sol::state_view& lua, MWWorld::Store<ESM::Spell>& store)
         {
             addRecordStoreBindings<ESM::Spell>(lua, &MWLua::tableToSpell);
@@ -485,6 +512,15 @@ namespace MWLua
             api["records"] = MutableStore<ESM::Sound>{ store };
             return LuaUtil::makeReadOnly(api);
         }
+
+        sol::table initWeatherBindings(sol::state_view& lua, MWWorld::WeatherStore& store)
+        {
+            addRecordStoreBindings<MWWorld::Weather>(lua, &MWLua::tableToWeather);
+            addMutableWeatherType(lua);
+            sol::table api(lua, sol::create);
+            api["records"] = MutableStore<MWWorld::Weather>{ store };
+            return LuaUtil::makeReadOnly(api);
+        }
     }
 
     sol::table initContentPackage(const Context& context)
@@ -494,6 +530,7 @@ namespace MWLua
         MWWorld::ESMStore& esmStore = *MWBase::Environment::get().getESMStore();
         api["activators"] = initActivatorBindings(lua, esmStore.getWritable<ESM::Activator>());
         api["apparatuses"] = initApparatusBindings(lua, esmStore.getWritable<ESM::Apparatus>());
+        api["attributes"] = initAttributeBindings(lua, esmStore.getWritable<ESM::Attribute>());
         api["books"] = initBookBindings(lua, esmStore.getWritable<ESM::Book>());
         api["classes"] = initClassBindings(lua, esmStore.getWritable<ESM::Class>());
         api["doors"] = initDoorBindings(lua, esmStore.getWritable<ESM::Door>());
@@ -512,9 +549,11 @@ namespace MWLua
         api["probes"] = initProbeBindings(lua, esmStore.getWritable<ESM::Probe>());
         api["races"] = initRaceBindings(lua, esmStore.getWritable<ESM::Race>());
         api["repairs"] = initRepairBindings(lua, esmStore.getWritable<ESM::Repair>());
+        api["skills"] = initSkillBindings(lua, esmStore.getWritable<ESM::Skill>());
         api["spells"] = initSpellBindings(lua, esmStore.getWritable<ESM::Spell>());
         api["statics"] = initStaticBindings(lua, esmStore.getWritable<ESM::Static>());
         api["sounds"] = initSoundBindings(lua, esmStore.getWritable<ESM::Sound>());
+        api["weathers"] = initWeatherBindings(lua, MWBase::Environment::get().getWorld()->getAllWeather());
         api["RANGE"] = LuaUtil::makeStrictReadOnly(LuaUtil::tableFromPairs<std::string_view, ESM::RangeType>(lua,
             {
                 { "Self", ESM::RT_Self },

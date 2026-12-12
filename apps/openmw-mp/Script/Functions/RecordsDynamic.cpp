@@ -496,7 +496,7 @@ void RecordsDynamicFunctions::SetRecordSubtype(unsigned int subtype)
     else if (writeRecordsType == mwmp::RECORD_TYPE::CLOTHING)
         tempClothing.data.mData.mType = subtype;
     else if (writeRecordsType == mwmp::RECORD_TYPE::WEAPON)
-        tempWeapon.data.mData.mType = subtype;
+        tempWeapon.data.mData.mType = ESM::Weapon::indexToRefId(static_cast<int>(subtype));
     else if (writeRecordsType == mwmp::RECORD_TYPE::APPARATUS)
         tempApparatus.data.mData.mType = subtype;
     else if (writeRecordsType == mwmp::RECORD_TYPE::BODYPART)

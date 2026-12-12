@@ -62,15 +62,15 @@ namespace
         characterClass.mData.mAttribute = { ESM::Attribute::Strength, ESM::Attribute::Endurance };
         for (int index = 0; index < 5; ++index)
         {
-            characterClass.mData.mSkills[index][1] = ESM::Skill::indexToRefId(index);
-            characterClass.mData.mSkills[index][0] = ESM::Skill::indexToRefId(index + 5);
+            characterClass.mData.mMajorSkills[index] = ESM::Skill::indexToRefId(index);
+            characterClass.mData.mMinorSkills[index] = ESM::Skill::indexToRefId(index + 5);
         }
         writeRecord(writer, characterClass);
         for (int index = 0; index < 27; ++index)
         {
             ESM::Skill skill;
             skill.blank();
-            skill.mId = ESM::StringRefId(ESM::Skill::indexToRefId(index).getRefIdString());
+            skill.mId = ESM::Skill::indexToRefId(index);
             skill.mData.mAttribute = ESM::Attribute::Strength;
             skill.mData.mSpecialization = index % 3;
             writeRecord(writer, skill);
@@ -181,7 +181,7 @@ namespace
         selected = content.records->mClasses.front();
         selected.mId = {};
         if (!mwmp::deriveCanonicalPlayerCharacter(content, appearance, selected, "test sign", error)) return false;
-        selected.mData.mSkills[1][0] = selected.mData.mSkills[0][1];
+        selected.mData.mMinorSkills[1] = selected.mData.mMajorSkills[0];
         if (mwmp::deriveCanonicalPlayerCharacter(content, appearance, selected, "test sign", error)) return false;
         selected = content.records->mClasses.front();
         selected.mId = {};

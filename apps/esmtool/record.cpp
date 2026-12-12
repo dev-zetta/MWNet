@@ -595,10 +595,10 @@ namespace EsmTool
             std::cout << "  Attribute" << (i + 1) << ": " << mData.mData.mAttribute[i] << std::endl;
         std::cout << "  Specialization: " << specializationLabel(mData.mData.mSpecialization) << " ("
                   << mData.mData.mSpecialization << ")" << std::endl;
-        for (const auto& skills : mData.mData.mSkills)
-            std::cout << "  Minor Skill: " << skills[0] << std::endl;
-        for (const auto& skills : mData.mData.mSkills)
-            std::cout << "  Major Skill: " << skills[1] << std::endl;
+        for (const ESM::RefId& skill : mData.mData.mMinorSkills)
+            std::cout << "  Minor Skill: " << skill << std::endl;
+        for (const ESM::RefId& skill : mData.mData.mMajorSkills)
+            std::cout << "  Major Skill: " << skill << std::endl;
         std::cout << "  Deleted: " << mIsDeleted << std::endl;
     }
 
@@ -1147,11 +1147,8 @@ namespace EsmTool
         std::cout << "  Name: " << mData.mName << std::endl;
 
         std::cout << "  Weather:" << std::endl;
-        std::array<std::string_view, 10> weathers
-            = { "Clear", "Cloudy", "Fog", "Overcast", "Rain", "Thunder", "Ash", "Blight", "Snow", "Blizzard" };
-        for (size_t i = 0; i < weathers.size(); ++i)
-            std::cout << "    " << weathers[i] << ": " << static_cast<unsigned>(mData.mData.mProbabilities[i])
-                      << std::endl;
+        for (const auto& [id, chance] : mData.mData.mProbabilities)
+            std::cout << "    " << id << ": " << static_cast<unsigned>(chance) << std::endl;
         std::cout << "  Map Color: " << mData.mMapColor << std::endl;
         if (!mData.mSleepList.empty())
             std::cout << "  Sleep List: " << mData.mSleepList << std::endl;
@@ -1264,7 +1261,8 @@ namespace EsmTool
             std::cout << "  Script: " << mData.mScript << std::endl;
         if (!mData.mEnchant.empty())
             std::cout << "  Enchantment: " << mData.mEnchant << std::endl;
-        std::cout << "  Type: " << weaponTypeLabel(mData.mData.mType) << " (" << mData.mData.mType << ")" << std::endl;
+        const int weaponType = ESM::Weapon::refIdToIndex(mData.mData.mType);
+        std::cout << "  Type: " << weaponTypeLabel(weaponType) << " (" << weaponType << ")" << std::endl;
         std::cout << "  Flags: " << weaponFlags(mData.mData.mFlags) << std::endl;
         std::cout << "  Weight: " << mData.mData.mWeight << std::endl;
         std::cout << "  Value: " << mData.mData.mValue << std::endl;

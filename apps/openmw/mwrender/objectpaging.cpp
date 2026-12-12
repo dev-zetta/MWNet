@@ -39,6 +39,8 @@
 #include <components/sceneutil/positionattitudetransform.hpp>
 #include <components/sceneutil/riggeometry.hpp>
 #include <components/sceneutil/riggeometryosgaextension.hpp>
+#include <components/sceneutil/templateref.hpp>
+#include <components/sceneutil/userdata.hpp>
 #include <components/sceneutil/util.hpp>
 #include <components/settings/values.hpp>
 #include <components/vfs/manager.hpp>
@@ -319,18 +321,6 @@ namespace MWRender
             osg::Callback* operator()(const osg::Callback* callback) const override { return nullptr; }
         };
 
-        class RefnumSet : public osg::Object
-        {
-        public:
-            RefnumSet() {}
-            RefnumSet(const RefnumSet& copy, const osg::CopyOp&)
-                : mRefnums(copy.mRefnums)
-            {
-            }
-            META_Object(MWRender, RefnumSet)
-            std::vector<ESM::RefNum> mRefnums;
-        };
-
         class AnalyzeVisitor : public osg::NodeVisitor
         {
         public:
@@ -451,17 +441,17 @@ namespace MWRender
             ESM::RefNum mRefnum;
             void apply(osg::Geometry& node) override
             {
-                osg::ref_ptr<RefnumMarker> marker(new RefnumMarker);
-                marker->mRefnum = mRefnum;
+                RefnumMarker marker;
+                marker.mRefnum = mRefnum;
                 if (osg::Array* array = node.getVertexArray())
-                    marker->mNumVertices = array->getNumElements();
-                node.getOrCreateUserDataContainer()->addUserObject(marker);
+                    marker.mNumVertices = array->getNumElements();
+                SceneUtil::addUserData(node, marker);
             }
         };
     }
 
     ObjectPaging::ObjectPaging(Resource::SceneManager* sceneManager, ESM::RefId worldspace)
-        : GenericResourceManager<ChunkId>(nullptr, Settings::cells().mCacheExpiryDelay)
+        : Resource::NodeResourceManager<ChunkId>(nullptr, Settings::cells().mCacheExpiryDelay)
         , Terrain::QuadTreeWorld::ChunkManager(worldspace)
         , mSceneManager(sceneManager)
         , mActiveGrid(Settings::terrain().mObjectPagingActiveGrid)
@@ -663,7 +653,7 @@ namespace MWRender
         };
         typedef std::map<osg::ref_ptr<const osg::Node>, InstanceList> NodeMap;
         NodeMap nodes;
-        const osg::ref_ptr<RefnumSet> refnumSet = activeGrid ? new RefnumSet : nullptr;
+        std::vector<ESM::RefNum> refnums;
 
         // Mask_UpdateVisitor is used in such cases in NIF loader:
         // 1. For collision nodes, which is not supposed to be rendered.
@@ -750,7 +740,7 @@ namespace MWRender
                         && dynamic_cast<const osgAnimation::BasicAnimationManager*>(cnode->getUpdateCallback())))
                     continue;
                 else
-                    refnumSet->mRefnums.push_back(refNum);
+                    refnums.push_back(refNum);
             }
 
             {
@@ -786,7 +776,7 @@ namespace MWRender
             = osg::Vec3f(center.x(), center.y(), 0) * static_cast<float>(getCellSize(mWorldspace));
         osg::ref_ptr<osg::Group> group = new osg::Group;
         osg::ref_ptr<osg::Group> mergeGroup = new osg::Group;
-        osg::ref_ptr<Resource::TemplateMultiRef> templateRefs = new Resource::TemplateMultiRef;
+        std::vector<osg::ref_ptr<const osg::Node>> templateRefs;
         osgUtil::StateToCompile stateToCompile(0, nullptr);
         CopyOp copyop(activeGrid, copyMask);
         for (const auto& pair : nodes)
@@ -844,7 +834,7 @@ namespace MWRender
                 // DO NOT COPY AND PASTE THIS CODE. Cloning osg::Geometry without also cloning its contained Arrays is
                 // generally unsafe. In this specific case the operation is safe under the following two assumptions:
                 // - When Arrays are removed or replaced in the cloned geometry, the original Arrays in their place must
-                // outlive the cloned geometry regardless. (ensured by TemplateMultiRef)
+                // outlive the cloned geometry regardless. (ensured by the templateRefs vector below)
                 // - Arrays that we add or replace in the cloned geometry must be explicitely forbidden from reusing
                 // BufferObjects of the original geometry. (ensured by needvbo() in optimizer.cpp)
                 copyop.setCopyFlags(merge ? osg::CopyOp::DEEP_COPY_NODES | osg::CopyOp::DEEP_COPY_DRAWABLES
@@ -861,9 +851,9 @@ namespace MWRender
                     }
                     else
                     {
-                        osg::ref_ptr<RefnumMarker> marker = new RefnumMarker;
-                        marker->mRefnum = ref.mRefNum;
-                        trans->getOrCreateUserDataContainer()->addUserObject(marker);
+                        RefnumMarker marker;
+                        marker.mRefnum = ref.mRefNum;
+                        SceneUtil::addUserData(*trans, marker);
                     }
                 }
 
@@ -875,7 +865,7 @@ namespace MWRender
             {
                 // add a ref to the original template to help verify the safety of shallow cloning operations
                 // in addition, we hint to the cache that it's still being used and should be kept in cache
-                templateRefs->addRef(cnode);
+                templateRefs.emplace_back(cnode);
 
                 if (pair.second.mNeedCompile)
                 {
@@ -928,16 +918,15 @@ namespace MWRender
 
         group->getBound();
         group->setNodeMask(Mask_Static);
-        osg::UserDataContainer* udc = group->getOrCreateUserDataContainer();
         if (activeGrid)
         {
-            std::sort(refnumSet->mRefnums.begin(), refnumSet->mRefnums.end());
-            refnumSet->mRefnums.erase(
-                std::unique(refnumSet->mRefnums.begin(), refnumSet->mRefnums.end()), refnumSet->mRefnums.end());
-            udc->addUserObject(refnumSet);
+            std::sort(refnums.begin(), refnums.end());
+            refnums.erase(std::unique(refnums.begin(), refnums.end()), refnums.end());
+            SceneUtil::addUserData(*group, std::move(refnums));
             group->addCullCallback(new SceneUtil::LightListCallback);
         }
-        udc->addUserObject(templateRefs);
+        for (const auto& ref : templateRefs)
+            SceneUtil::addTemplateRef(*group, ref.get());
 
         return group;
     }
@@ -1079,14 +1068,8 @@ namespace MWRender
                 if (!activeGrid)
                     return;
 
-                osg::UserDataContainer* udc = obj->getUserDataContainer();
-                if (udc && udc->getNumUserObjects())
-                {
-                    RefnumSet* refnums = dynamic_cast<RefnumSet*>(udc->getUserObject(0));
-                    if (!refnums)
-                        return;
-                    mOutput.insert(mOutput.end(), refnums->mRefnums.begin(), refnums->mRefnums.end());
-                }
+                if (const auto* refnums = SceneUtil::findUserData<std::vector<ESM::RefNum>>(*obj))
+                    mOutput.insert(mOutput.end(), refnums->begin(), refnums->end());
             }
             osg::Vec4i mActiveGrid;
             std::vector<ESM::RefNum>& mOutput;

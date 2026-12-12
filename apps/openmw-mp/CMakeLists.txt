@@ -210,6 +210,6 @@ if (MSVC)
     add_definitions("-D_USE_MATH_DEFINES")
 endif (MSVC)
 
-if (WIN32)
-    install(TARGETS mwnet-server RUNTIME DESTINATION ".")
+if (NOT APPLE)
+    install(TARGETS mwnet-server ${runtime_dependency_arguments})
 endif()

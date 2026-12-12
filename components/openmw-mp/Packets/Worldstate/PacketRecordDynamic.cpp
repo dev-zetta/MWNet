@@ -381,7 +381,12 @@ void PacketRecordDynamic::Packet(bool send)
             Field(recordData.mName, true);
             Field(recordData.mModel, true);
             Field(recordData.mIcon, true);
-            Field(recordData.mData.mType);
+            std::int16_t weaponType = send
+                ? static_cast<std::int16_t>(ESM::Weapon::refIdToIndex(recordData.mData.mType))
+                : 0;
+            Field(weaponType);
+            if (!send)
+                recordData.mData.mType = ESM::Weapon::indexToRefId(weaponType);
             Field(recordData.mData.mWeight);
             Field(recordData.mData.mValue);
             Field(recordData.mData.mHealth);

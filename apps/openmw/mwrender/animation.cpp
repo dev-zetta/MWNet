@@ -107,27 +107,17 @@ namespace
     class DayNightCallback : public SceneUtil::NodeCallback<DayNightCallback, osg::Switch*>
     {
     public:
-        DayNightCallback()
-            : mCurrentState(0)
-        {
-        }
-
         void operator()(osg::Switch* node, osg::NodeVisitor* nv)
         {
             unsigned int state = MWBase::Environment::get().getWorld()->getNightDayMode();
             const unsigned int newState = node->getNumChildren() > state ? state : 0;
 
-            if (newState != mCurrentState)
-            {
-                mCurrentState = newState;
-                node->setSingleChildOn(mCurrentState);
-            }
+            const osg::Switch::ValueList& values = node->getValueList();
+            if (newState >= values.size() || !values[newState] || std::count(values.begin(), values.end(), true) != 1)
+                node->setSingleChildOn(newState);
 
             traverse(node, nv);
         }
-
-    private:
-        unsigned int mCurrentState;
     };
 
     class AddSwitchCallbacksVisitor : public osg::NodeVisitor
@@ -465,7 +455,7 @@ namespace MWRender
 
     struct Animation::AnimSource
     {
-        osg::ref_ptr<const SceneUtil::KeyframeHolder> mKeyframes;
+        std::shared_ptr<const SceneUtil::KeyframeHolder> mKeyframes;
 
         typedef std::map<std::string, osg::ref_ptr<SceneUtil::KeyframeController>> ControllerMap;
 
@@ -473,7 +463,7 @@ namespace MWRender
 
         const SceneUtil::TextKeyMap& getTextKeys() const;
 
-        osg::ref_ptr<const SceneUtil::AnimBlendRules> mAnimBlendRules;
+        std::shared_ptr<const SceneUtil::AnimBlendRules> mAnimBlendRules;
     };
 
     void UpdateVfxCallback::operator()(osg::Node* node, osg::NodeVisitor* nv)
@@ -665,7 +655,7 @@ namespace MWRender
         if (!mResourceSystem->getVFS()->exists(kfname))
             return nullptr;
 
-        osg::ref_ptr<const SceneUtil::KeyframeHolder> keyframes = mResourceSystem->getKeyframeManager()->get(kfname);
+        std::shared_ptr<const SceneUtil::KeyframeHolder> keyframes = mResourceSystem->getKeyframeManager()->get(kfname);
 
         if (keyframes == nullptr || keyframes->mTextKeys.empty() || keyframes->mKeyframeControllers.empty())
             return nullptr;
@@ -747,7 +737,7 @@ namespace MWRender
             // globalBlendConfigPath is only used with actors! Objects have no default blending.
             constexpr VFS::Path::NormalizedView globalBlendConfigPath("animations/animation-config.yaml");
 
-            osg::ref_ptr<const SceneUtil::AnimBlendRules> blendRules;
+            std::shared_ptr<const SceneUtil::AnimBlendRules> blendRules;
             if (mPtr.getClass().isActor())
             {
                 blendRules
@@ -762,7 +752,7 @@ namespace MWRender
             }
 
             // At this point blendRules will either be nullptr or an AnimBlendRules instance with > 0 rules inside.
-            animsrc->mAnimBlendRules = blendRules;
+            animsrc->mAnimBlendRules = std::move(blendRules);
         }
 
         return animsrc;
@@ -851,6 +841,12 @@ namespace MWRender
         }
 
         return -1.f;
+    }
+
+    void Animation::getTextKeyMaps(std::vector<const SceneUtil::TextKeyMap*>& out) const
+    {
+        for (const auto& source : mAnimSources)
+            out.push_back(&source->getTextKeys());
     }
 
     void Animation::handleTextKey(AnimState& state, std::string_view groupname,
@@ -1069,7 +1065,7 @@ namespace MWRender
     inline osg::Callback* Animation::handleBlendTransform(const osg::ref_ptr<osg::Node>& node,
         osg::ref_ptr<SceneUtil::KeyframeController> keyframeController,
         std::map<osg::ref_ptr<osg::Node>, osg::ref_ptr<ControllerType>>& blendControllers,
-        const AnimBlendStateData& stateData, const osg::ref_ptr<const SceneUtil::AnimBlendRules>& blendRules,
+        const AnimBlendStateData& stateData, const std::shared_ptr<const SceneUtil::AnimBlendRules>& blendRules,
         const AnimState& active)
     {
         osg::ref_ptr<ControllerType> animController;
@@ -1770,8 +1766,7 @@ namespace MWRender
         {
             // Morrowind has a white ambient light attached to the root VFX node of the scenegraph
             SceneUtil::configureSunAmbientOverride(osg::Vec4f(1, 1, 1, 1), node->getOrCreateStateSet());
-            node->getOrCreateStateSet()->addUniform(
-                new osg::Uniform("alpha", 1.f), osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE);
+            node->getOrCreateStateSet()->addUniform(new osg::Uniform("alpha", 1.f), osg::StateAttribute::ON);
         }
 
         mResourceSystem->getSceneManager()->setUpNormalsRTForStateSet(node->getOrCreateStateSet(), false);
@@ -1869,6 +1864,22 @@ namespace MWRender
             return found->second;
     }
 
+    std::optional<osg::Matrixf> Animation::getNodeWorldTransform(std::string_view name) const
+    {
+        const osg::Node* node = getNode(name);
+        if (node == nullptr)
+            return std::nullopt;
+        // Never empty: a node without parents still yields the path to itself
+        return osg::computeLocalToWorld(node->getParentalNodePaths()[0]);
+    }
+
+    std::optional<osg::Matrixf> Animation::getHeadWorldTransform() const
+    {
+        if (std::optional<osg::Matrixf> transform = getNodeWorldTransform("Head"))
+            return transform;
+        return getNodeWorldTransform("Bip01 Head");
+    }
+
     void Animation::setAlpha(float actorFade, float alpha)
     {
         if ((alpha == mAlpha && actorFade == mActorFade) || !mObjectRoot)
@@ -1921,10 +1932,10 @@ namespace MWRender
                     mGlowLight = nullptr;
                 }
 
-                osg::ref_ptr<SceneUtil::Light> light(new SceneUtil::Light);
-                light->setDiffuse(osg::Vec4f(0, 0, 0, 0));
-                light->setSpecular(osg::Vec4f(0, 0, 0, 0));
-                light->setAmbient(osg::Vec4f(1.5f, 1.5f, 1.5f, 1.f));
+                SceneUtil::Light light;
+                light.setDiffuse(osg::Vec4f(0, 0, 0, 0));
+                light.setSpecular(osg::Vec4f(0, 0, 0, 0));
+                light.setAmbient(osg::Vec4f(1.5f, 1.5f, 1.5f, 1.f));
 
                 bool isExterior = mPtr.isInCell() && mPtr.getCell()->getCell()->isExterior();
                 SceneUtil::configureLight(light, radius, isExterior);
@@ -2142,8 +2153,9 @@ namespace MWRender
 
     // ------------------------------
 
-    PartHolder::PartHolder(osg::ref_ptr<osg::Node> node)
+    PartHolder::PartHolder(osg::ref_ptr<osg::Node> node, VFS::Path::NormalizedView model)
         : mNode(std::move(node))
+        , mModel(model)
     {
     }
 

@@ -42,8 +42,10 @@ void mwmp::PacketPlayerClass::Packet(bool send)
                 data.mAttributes[i] = ESM::Attribute::refIdToIndex(player->charClass.mData.mAttribute[i]);
             data.mSpecialization = player->charClass.mData.mSpecialization;
             for (std::size_t i = 0; i < data.mSkills.size(); ++i)
-                for (std::size_t j = 0; j < data.mSkills[i].size(); ++j)
-                    data.mSkills[i][j] = ESM::Skill::refIdToIndex(player->charClass.mData.mSkills[i][j]);
+            {
+                data.mSkills[i][0] = ESM::Skill::refIdToIndex(player->charClass.mData.mMinorSkills[i]);
+                data.mSkills[i][1] = ESM::Skill::refIdToIndex(player->charClass.mData.mMajorSkills[i]);
+            }
             data.mIsPlayable = player->charClass.mData.mIsPlayable;
             data.mServices = player->charClass.mData.mServices;
         }
@@ -72,8 +74,10 @@ void mwmp::PacketPlayerClass::Packet(bool send)
                 player->charClass.mData.mAttribute[i] = ESM::Attribute::indexToRefId(data.mAttributes[i]);
             player->charClass.mData.mSpecialization = data.mSpecialization;
             for (std::size_t i = 0; i < data.mSkills.size(); ++i)
-                for (std::size_t j = 0; j < data.mSkills[i].size(); ++j)
-                    player->charClass.mData.mSkills[i][j] = ESM::Skill::indexToRefId(data.mSkills[i][j]);
+            {
+                player->charClass.mData.mMinorSkills[i] = ESM::Skill::indexToRefId(data.mSkills[i][0]);
+                player->charClass.mData.mMajorSkills[i] = ESM::Skill::indexToRefId(data.mSkills[i][1]);
+            }
             player->charClass.mData.mIsPlayable = data.mIsPlayable != 0;
             player->charClass.mData.mServices = data.mServices;
         }

@@ -308,8 +308,12 @@ namespace MWClass
 
         if (ptr.getCellRef().getTeleport())
         {
-            text += "\n#{sTo}";
-            text += "\n" + getDestination(*ref);
+            std::string destination = getDestination(*ref);
+            if (!destination.empty())
+            {
+                text += "\n#{sTo}";
+                text += "\n" + destination;
+            }
         }
 
         int lockLevel = ptr.getCellRef().getLockLevel();
@@ -335,15 +339,16 @@ namespace MWClass
 
     std::string Door::getDestination(const MWWorld::LiveCellRef<ESM::Door>& door)
     {
-        std::string_view dest = MWBase::Environment::get().getWorld()->getCellName(
-            &MWBase::Environment::get().getWorldModel()->getCell(door.mRef.getDestCell()));
+        const MWWorld::CellStore* cell = MWBase::Environment::get().getWorldModel()->findCell(door.mRef.getDestCell());
+        if (cell == nullptr)
+            return {};
+        std::string_view dest = MWBase::Environment::get().getWorld()->getCellName(cell);
 
         /* Start of mwnet addition */
         {
-            auto& overrides = mwmp::Main::get().getNetworking()->getWorldstate()->destinationOverrides;
-            std::string destStr{ dest };
-            if (overrides.count(destStr) != 0)
-                dest = overrides[destStr];
+            const auto& overrides = mwmp::Main::get().getNetworking()->getWorldstate()->destinationOverrides;
+            if (const auto it = overrides.find(std::string{ dest }); it != overrides.end())
+                dest = it->second;
         }
         /* End of mwnet addition */
         return "#{sCell=" + std::string{ dest } + "}";

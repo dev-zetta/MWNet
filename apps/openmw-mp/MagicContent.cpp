@@ -184,11 +184,11 @@ namespace mwmp
                     if (skill.mData.mAttribute != attribute)
                         continue;
                     double addition = 0.2;
-                    for (const auto& classSkills : characterClass.mData.mSkills)
+                    for (std::size_t i = 0; i < characterClass.mData.mMinorSkills.size(); ++i)
                     {
-                        if (classSkills[0] == skill.mId)
+                        if (characterClass.mData.mMinorSkills[i] == skill.mId)
                             addition = 0.5;
-                        if (classSkills[1] == skill.mId)
+                        if (characterClass.mData.mMajorSkills[i] == skill.mId)
                             addition = 1.0;
                     }
                     multiplier += addition;
@@ -208,13 +208,15 @@ namespace mwmp
             for (const ESM::Skill& skill : skills)
             {
                 double value = 0;
-                for (int column = 0; column < 2; ++column)
+                for (const auto& minorSkill : characterClass.mData.mMinorSkills)
                 {
-                    for (const auto& classSkills : characterClass.mData.mSkills)
-                    {
-                        if (classSkills[column] == skill.mId)
-                            value += column == 0 ? 10 : 25;
-                    }
+                    if (minorSkill == skill.mId)
+                        value += 10;
+                }
+                for (const auto& majorSkill : characterClass.mData.mMajorSkills)
+                {
+                    if (majorSkill == skill.mId)
+                        value += 25;
                 }
                 const auto raceBonus = std::find_if(race.mData.mBonus.begin(),
                     race.mData.mBonus.end(), [&skill](const auto& bonus) {
@@ -225,14 +227,14 @@ namespace mwmp
                 value += 5;
 
                 double majorityMultiplier = 0.1;
-                for (const auto& classSkills : characterClass.mData.mSkills)
+                if (std::find(characterClass.mData.mMinorSkills.begin(),
+                        characterClass.mData.mMinorSkills.end(), skill.mId)
+                        != characterClass.mData.mMinorSkills.end()
+                    || std::find(characterClass.mData.mMajorSkills.begin(),
+                           characterClass.mData.mMajorSkills.end(), skill.mId)
+                        != characterClass.mData.mMajorSkills.end())
                 {
-                    if (std::find(classSkills.begin(), classSkills.end(), skill.mId)
-                        != classSkills.end())
-                    {
-                        majorityMultiplier = 1.0;
-                        break;
-                    }
+                    majorityMultiplier = 1.0;
                 }
                 double specializationMultiplier = 0;
                 if (skill.mData.mSpecialization
@@ -482,8 +484,8 @@ namespace mwmp
                 return reject("character class has invalid or duplicate favored attributes");
             favored[index] = true;
         }
-        for (const auto& pair : classData.mSkills)
-            for (const auto& skill : pair)
+        for (const auto* group : { &classData.mMinorSkills, &classData.mMajorSkills })
+            for (const auto& skill : *group)
             {
                 const int index = ESM::Skill::refIdToIndex(skill);
                 if (index < 0 || index >= 27 || classSkills[index])
@@ -510,10 +512,10 @@ namespace mwmp
             const auto bonus = std::find_if(race->mData.mBonus.begin(), race->mData.mBonus.end(),
                 [&id](const auto& entry) { return entry.mSkill == id; });
             if (bonus != race->mData.mBonus.end()) value += bonus->mBonus;
-            for (const auto& pair : classData.mSkills)
+            for (std::size_t i = 0; i < classData.mMinorSkills.size(); ++i)
             {
-                if (pair[0] == id) value += 10;
-                if (pair[1] == id) value += 25;
+                if (classData.mMinorSkills[i] == id) value += 10;
+                if (classData.mMajorSkills[i] == id) value += 25;
             }
             if (skill->mData.mSpecialization == classData.mSpecialization) value += 5;
             result.progression.skills[index].base = value;

@@ -30,7 +30,7 @@ namespace Terrain
         void operator()(ChunkKey, osg::Object* obj)
         {
             TerrainDrawable* drawable = static_cast<TerrainDrawable*>(obj);
-            CompositeMap* composite = drawable->getCompositeMap();
+            const CompositeMap* composite = drawable->getCompositeMap().get();
             if (composite && composite->mTexture)
                 mSceneManager->applyFilterSettings(composite->mTexture);
         }
@@ -38,7 +38,7 @@ namespace Terrain
 
     ChunkManager::ChunkManager(Storage* storage, Resource::SceneManager* sceneMgr, TextureManager* textureManager,
         CompositeMapRenderer* renderer, ESM::RefId worldspace, double expiryDelay)
-        : GenericResourceManager<ChunkKey>(nullptr, expiryDelay)
+        : Resource::NodeResourceManager<ChunkKey>(nullptr, expiryDelay)
         , QuadTreeWorld::ChunkManager(worldspace)
         , mStorage(storage)
         , mSceneManager(sceneMgr)
@@ -93,14 +93,14 @@ namespace Terrain
 
     void ChunkManager::clearCache()
     {
-        GenericResourceManager<ChunkKey>::clearCache();
+        Resource::NodeResourceManager<ChunkKey>::clearCache();
 
         mBufferCache.clearCache();
     }
 
     void ChunkManager::releaseGLObjects(osg::State* state)
     {
-        GenericResourceManager<ChunkKey>::releaseGLObjects(state);
+        Resource::NodeResourceManager<ChunkKey>::releaseGLObjects(state);
         mBufferCache.releaseGLObjects(state);
     }
 
@@ -278,12 +278,12 @@ namespace Terrain
         {
             if (useCompositeMap)
             {
-                osg::ref_ptr<CompositeMap> compositeMap = new CompositeMap;
+                auto compositeMap = std::make_shared<CompositeMap>();
                 compositeMap->mTexture = createCompositeMapRTT();
 
                 createCompositeMapGeometry(chunkSize, chunkCenter, osg::Vec4f(0, 0, 1, 1), *compositeMap);
 
-                mCompositeMapRenderer->addCompositeMap(compositeMap.get(), false);
+                mCompositeMapRenderer->addCompositeMap(compositeMap, false);
 
                 geometry->setCompositeMap(compositeMap);
                 geometry->setCompositeMapRenderer(mCompositeMapRenderer);

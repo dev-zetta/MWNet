@@ -16,6 +16,7 @@
 #include "../mwmechanics/spellcasting.hpp"
 #include "../mwmechanics/spellutil.hpp"
 #include "../mwmechanics/actorutil.hpp"
+#include "../mwmechanics/weapontype.hpp"
 
 #include "../mwrender/animation.hpp"
 
@@ -99,7 +100,7 @@ bool MechanicsHelper::isUsingRangedWeapon(const MWWorld::Ptr& ptr)
         {
             const ESM::Weapon* weaponRecord = weaponSlot->get<ESM::Weapon>()->mBase;
 
-            if (weaponRecord->mData.mType >= ESM::Weapon::MarksmanBow)
+            if (MWMechanics::getWeaponType(weaponRecord->mData.mType)->mWeaponClass != ESM::WeaponType::Melee)
                 return true;
         }
     }
