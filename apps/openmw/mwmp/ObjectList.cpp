@@ -1176,23 +1176,25 @@ void ObjectList::playVideo()
 
 void ObjectList::addAllContainers(MWWorld::CellStore* cellStore)
 {
-    for (auto &ref : cellStore->getContainers()->mList)
-    {
-        MWWorld::Ptr ptr(&ref, 0);
+    const auto addValidContainer = [this, cellStore](auto& ref) {
+        MWWorld::Ptr ptr(&ref, cellStore);
+        const unsigned int contentRefNum = ptr.getCellRef().getRefNum().hasContentFile()
+            ? ptr.getCellRef().getRefNum().mIndex : 0U;
+        if (contentRefNum == 0 && ptr.getCellRef().getMpNum() == 0)
+            return;
+        if (ptr.getRefData().isDeletedByContentFile())
+            return;
         addEntireContainer(ptr);
-    }
+    };
+
+    for (auto &ref : cellStore->getContainers()->mList)
+        addValidContainer(ref);
 
     for (auto &ref : cellStore->getNpcs()->mList)
-    {
-        MWWorld::Ptr ptr(&ref, 0);
-        addEntireContainer(ptr);
-    }
+        addValidContainer(ref);
 
     for (auto &ref : cellStore->getCreatures()->mList)
-    {
-        MWWorld::Ptr ptr(&ref, 0);
-        addEntireContainer(ptr);
-    }
+        addValidContainer(ref);
 }
 
 void ObjectList::addRequestedContainers(MWWorld::CellStore* cellStore, const std::vector<BaseObject>& requestObjects)
