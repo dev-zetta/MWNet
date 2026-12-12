@@ -175,14 +175,18 @@ namespace
             error = "Could not open the account password file.";
             return false;
         }
-        std::getline(input, password);
-        if (!password.empty() && password.back() == '\r')
-            password.pop_back();
-        if (password.empty() || password.size() > protocol::limits::passwordBytes)
+        std::array<char, protocol::limits::passwordBytes + 3> buffer{};
+        input.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
+        const auto bytesRead = static_cast<std::size_t>(input.gcount());
+        std::size_t end = 0;
+        while (end < bytesRead && buffer[end] != '\n' && buffer[end] != '\r')
+            ++end;
+        if (end == 0 || end > protocol::limits::passwordBytes)
         {
             error = "The account password file must contain between 1 and 128 bytes.";
             return false;
         }
+        password.assign(buffer.data(), end);
         return true;
     }
 
@@ -230,9 +234,36 @@ bool Main::init(std::vector<std::string> &content, Files::Collections &collectio
         /* End of mwnet change (major) */
     }
 
-    size_t delimPos = address.find(':');
-    pMain->server = address.substr(0, delimPos);
-    pMain->port = atoi(address.substr(delimPos + 1).c_str());
+    std::string parsedHost;
+    int parsedPort = 0;
+    if (!address.empty() && address.front() == '[')
+    {
+        const size_t closeBracket = address.find(']');
+        if (closeBracket != std::string::npos && closeBracket + 2 < address.size()
+            && address[closeBracket + 1] == ':')
+        {
+            parsedHost = address.substr(1, closeBracket - 1);
+            parsedPort = std::atoi(address.substr(closeBracket + 2).c_str());
+        }
+    }
+    else
+    {
+        const size_t delimPos = address.rfind(':');
+        if (delimPos != std::string::npos && address.find(':') == delimPos)
+        {
+            parsedHost = address.substr(0, delimPos);
+            parsedPort = std::atoi(address.substr(delimPos + 1).c_str());
+        }
+    }
+    if (parsedHost.empty() || parsedPort <= 0 || parsedPort > 65535)
+    {
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR,
+            "Invalid --connect endpoint '%s' (expected host:port or [IPv6]:port)",
+            address.c_str());
+        return false;
+    }
+    pMain->server = std::move(parsedHost);
+    pMain->port = static_cast<unsigned short>(parsedPort);
     get().mLocalSystem->serverPassword.clear();
     std::string credentialError;
     ClientConnectionOptions connectionOptions;

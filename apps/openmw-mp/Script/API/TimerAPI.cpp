@@ -27,7 +27,7 @@ void Timer::Tick()
     if (isEnded)
         return;
 
-    const auto duration = std::chrono::system_clock::now().time_since_epoch();
+    const auto duration = std::chrono::steady_clock::now().time_since_epoch();
     const auto time = std::chrono::duration_cast<std::chrono::milliseconds>(duration).count();
 
     if (time - startTime >= targetMsec)
@@ -57,7 +57,7 @@ void Timer::Start()
 {
     isEnded = false;
 
-    const auto duration = std::chrono::system_clock::now().time_since_epoch();
+    const auto duration = std::chrono::steady_clock::now().time_since_epoch();
     const auto msec = std::chrono::duration_cast<std::chrono::milliseconds>(duration).count();
     startTime = msec;
 }

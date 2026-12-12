@@ -31,6 +31,8 @@ namespace mwmp::mechanics
         std::array<ProgressionStat, SkillCount> skills{};
         std::int32_t level = 1;
         std::int32_t levelProgress = 0;
+        std::int32_t attributeIncreasesThisLevel = 0;
+        std::uint8_t increasedAttributeMaskThisLevel = 0;
 
         bool operator==(const PlayerProgressionState&) const = default;
     };

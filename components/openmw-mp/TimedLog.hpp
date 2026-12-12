@@ -109,7 +109,7 @@ private:
     explicit TimedLog(int minimumLevel);
     TimedLog(const TimedLog &) = delete;
     TimedLog &operator=(TimedLog &) = delete;
-    static std::unique_ptr<TimedLog> sTimedLog;
+    static TimedLog& instance();
     mutable std::mutex mMutex;
     std::atomic<int> mLogLevel;
 };

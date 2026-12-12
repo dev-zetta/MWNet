@@ -24,7 +24,8 @@ bool WorldstateProcessor::Process(const mwmp::transport::ReceivedApplicationPack
 
             if (!processor.second->avoidReading)
             {
-                BaseWorldstate decoded = worldstate;
+                BaseWorldstate decoded;
+                decoded.time = worldstate.time;
                 decoded.guid = mwmp::transport::TransportConnectionId(packet.sender.value);
                 decoded.isValid = true;
                 myPacket->setWorldstate(&decoded);

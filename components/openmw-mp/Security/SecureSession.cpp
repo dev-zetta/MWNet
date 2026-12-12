@@ -32,17 +32,24 @@ namespace mwmp::security
             return std::as_writable_bytes(std::span(value));
         }
 
-        std::vector<unsigned char> transcript(const ClientHello& client, const ServerHello& server)
+        constexpr std::size_t sTranscriptBytes = sTranscriptContext.size()
+            + std::tuple_size_v<decltype(ClientHello::ephemeralPublicKey)>
+            + std::tuple_size_v<decltype(ClientHello::nonce)>
+            + std::tuple_size_v<decltype(ServerHello::identityPublicKey)>
+            + std::tuple_size_v<decltype(ServerHello::ephemeralPublicKey)>
+            + std::tuple_size_v<decltype(ServerHello::nonce)>;
+
+        std::array<unsigned char, sTranscriptBytes> transcript(
+            const ClientHello& client, const ServerHello& server) noexcept
         {
-            std::vector<unsigned char> result;
-            result.reserve(sTranscriptContext.size() + client.ephemeralPublicKey.size() + client.nonce.size()
-                + server.identityPublicKey.size() + server.ephemeralPublicKey.size() + server.nonce.size());
-            result.insert(result.end(), sTranscriptContext.begin(), sTranscriptContext.end());
-            result.insert(result.end(), client.ephemeralPublicKey.begin(), client.ephemeralPublicKey.end());
-            result.insert(result.end(), client.nonce.begin(), client.nonce.end());
-            result.insert(result.end(), server.identityPublicKey.begin(), server.identityPublicKey.end());
-            result.insert(result.end(), server.ephemeralPublicKey.begin(), server.ephemeralPublicKey.end());
-            result.insert(result.end(), server.nonce.begin(), server.nonce.end());
+            std::array<unsigned char, sTranscriptBytes> result{};
+            auto out = result.begin();
+            out = std::copy(sTranscriptContext.begin(), sTranscriptContext.end(), out);
+            out = std::copy(client.ephemeralPublicKey.begin(), client.ephemeralPublicKey.end(), out);
+            out = std::copy(client.nonce.begin(), client.nonce.end(), out);
+            out = std::copy(server.identityPublicKey.begin(), server.identityPublicKey.end(), out);
+            out = std::copy(server.ephemeralPublicKey.begin(), server.ephemeralPublicKey.end(), out);
+            std::copy(server.nonce.begin(), server.nonce.end(), out);
             return result;
         }
 

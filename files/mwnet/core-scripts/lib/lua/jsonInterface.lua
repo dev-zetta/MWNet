@@ -44,6 +44,10 @@ function jsonInterface.load(fileName)
         return nil
     end
 
+    if mwnet ~= nil and mwnet.FlushPersistence ~= nil then
+        mwnet.FlushPersistence()
+    end
+
     local home = config.dataPath .. "/"
     local file = jsonInterface.ioLibrary.open(home .. fileName, 'r')
 

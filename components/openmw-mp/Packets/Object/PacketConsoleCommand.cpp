@@ -17,9 +17,9 @@ void PacketConsoleCommand::Packet(bool send)
     if (!Field(objectList->consoleCommand, true, protocol::limits::commandBytes))
         return;
 
-    BaseObject baseObject;
     for (unsigned int i = 0; i < objectList->baseObjectCount; i++)
     {
+        BaseObject baseObject;
         if (send)
             baseObject = objectList->baseObjects.at(i);
 

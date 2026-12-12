@@ -64,6 +64,20 @@ void mwmp::GUIController::cleanUp()
             std::unique_ptr<MWGui::Layout>(mServerBrowser));
         mServerBrowser = nullptr;
     }
+    if (mListBox != nullptr)
+    {
+        MWBase::Environment::get().getWindowManager()->removeCurrentModal(mListBox);
+        MWBase::Environment::get().getWindowManager()->removeDialog(
+            std::unique_ptr<MWGui::Layout>(mListBox));
+        mListBox = nullptr;
+    }
+    if (mInputBox != nullptr)
+    {
+        MWBase::Environment::get().getWindowManager()->removeCurrentModal(mInputBox);
+        MWBase::Environment::get().getWindowManager()->removeDialog(
+            std::unique_ptr<MWGui::Layout>(mInputBox));
+        mInputBox = nullptr;
+    }
 }
 
 void mwmp::GUIController::refreshGuiMode(MWGui::GuiMode guiMode)
@@ -112,13 +126,14 @@ void mwmp::GUIController::requestShowBrowser()
 
 void mwmp::GUIController::destroyServerBrowser()
 {
-    // Null out mChat - cleanup() will destroy its MyGUI widgets via windowManager->clear().
-    // We'll recreate it via setupChat() after cleanup.
+    // Null out mChat, mListBox, and mInputBox - cleanup() will destroy MyGUI widgets via windowManager->clear().
     if (mChat != nullptr)
     {
         delete mChat;
         mChat = nullptr;
     }
+    mListBox = nullptr;
+    mInputBox = nullptr;
     if (mServerBrowser != nullptr)
     {
         MWBase::Environment::get().getWindowManager()->removeDialog(

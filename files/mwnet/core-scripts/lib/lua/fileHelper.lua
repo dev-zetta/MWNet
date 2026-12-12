@@ -24,7 +24,7 @@ function fileHelper.fixFilename(filename)
     filename = string.gsub(filename, "%.", ",")
 
     -- If the filename itself is invalid, add an underline at the start
-    if tableHelper.containsValue(fileHelper.invalidFilenames, filename) then
+    if tableHelper.containsValue(fileHelper.invalidFilenames, string.upper(filename)) then
         filename = "_" .. filename
     end
 

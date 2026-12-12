@@ -23,7 +23,8 @@ namespace mwmp::transport
             std::size_t maximumConnections = 64,
             metrics::ServerMetrics* metrics = nullptr);
 
-        bool addConnection(TransportConnectionId connection);
+        bool addConnection(TransportConnectionId connection, bool broadcastReady = true);
+        void setBroadcastReady(TransportConnectionId connection, bool ready);
         void removeConnection(TransportConnectionId connection);
         bool contains(TransportConnectionId connection) const;
         std::size_t connectionCount() const;
@@ -51,6 +52,7 @@ namespace mwmp::transport
         std::size_t mMaximumConnections;
         mutable std::mutex mMutex;
         std::unordered_set<std::uint64_t> mConnections;
+        std::unordered_set<std::uint64_t> mBroadcastConnections;
         std::array<std::atomic<std::uint64_t>, 5> mSequences{};
     };
 }

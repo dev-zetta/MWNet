@@ -77,7 +77,7 @@ namespace mwmp::transport
         }
     }
 
-    struct GameNetworkingSocketsTransport::Impl
+    struct GameNetworkingSocketsTransport::Impl : std::enable_shared_from_this<GameNetworkingSocketsTransport::Impl>
     {
         struct Connection
         {
@@ -105,10 +105,10 @@ namespace mwmp::transport
 
         static std::mutex sLibraryMutex;
         static std::size_t sLibraryUsers;
-        static std::mutex sCallbackMutex;
+        static std::recursive_mutex sCallbackMutex;
         static std::mutex sRegistryMutex;
-        static std::unordered_map<HSteamNetConnection, Impl*> sConnectionOwners;
-        static std::unordered_map<HSteamListenSocket, Impl*> sListenOwners;
+        static std::unordered_map<HSteamNetConnection, std::weak_ptr<Impl>> sConnectionOwners;
+        static std::unordered_map<HSteamListenSocket, std::weak_ptr<Impl>> sListenOwners;
 
         ISteamNetworkingSockets* interface = nullptr;
         HSteamListenSocket listenSocket = k_HSteamListenSocket_Invalid;
@@ -138,15 +138,15 @@ namespace mwmp::transport
 
         static void statusCallback(SteamNetConnectionStatusChangedCallback_t* info)
         {
-            Impl* owner = nullptr;
+            std::shared_ptr<Impl> owner;
             {
                 std::scoped_lock lock(sRegistryMutex);
                 if (const auto found = sConnectionOwners.find(info->m_hConn);
                     found != sConnectionOwners.end())
-                    owner = found->second;
+                    owner = found->second.lock();
                 else if (const auto listener = sListenOwners.find(info->m_info.m_hListenSocket);
                          listener != sListenOwners.end())
-                    owner = listener->second;
+                    owner = listener->second.lock();
             }
             if (owner != nullptr)
                 owner->onStatusChanged(*info);
@@ -171,7 +171,12 @@ namespace mwmp::transport
                 ++sLibraryUsers;
             }
 
-            interface = SteamNetworkingSockets();
+            {
+                std::scoped_lock callbackLock(sCallbackMutex);
+                interface = SteamNetworkingSockets();
+                if (interface != nullptr)
+                    pollGroup = SteamAPI_ISteamNetworkingSockets_CreatePollGroup(interface);
+            }
             if (interface == nullptr)
             {
                 error = { TransportErrorCode::Internal,
@@ -181,8 +186,6 @@ namespace mwmp::transport
                     GameNetworkingSockets_Kill();
                 return false;
             }
-
-            pollGroup = SteamAPI_ISteamNetworkingSockets_CreatePollGroup(interface);
             if (pollGroup == k_HSteamNetPollGroup_Invalid)
             {
                 error = { TransportErrorCode::Internal, "failed to create a transport poll group" };
@@ -286,7 +289,7 @@ namespace mwmp::transport
             listeningPort = boundAddress.m_port;
             {
                 std::scoped_lock registryLock(sRegistryMutex);
-                sListenOwners.emplace(listenSocket, this);
+                sListenOwners.insert_or_assign(listenSocket, weak_from_this());
             }
             return true;
         }
@@ -333,7 +336,7 @@ namespace mwmp::transport
             }
             {
                 std::scoped_lock registryLock(sRegistryMutex);
-                sConnectionOwners.emplace(handle, this);
+                sConnectionOwners.insert_or_assign(handle, weak_from_this());
             }
             SteamAPI_ISteamNetworkingSockets_SetConnectionPollGroup(interface, handle, pollGroup);
             result = connectionId(handle);
@@ -441,8 +444,11 @@ namespace mwmp::transport
                 networkMessage->m_idxLane = static_cast<std::uint16_t>(pending.message.lane);
 
                 int64 sendResult = 0;
-                SteamAPI_ISteamNetworkingSockets_SendMessages(
-                    interface, 1, &networkMessage, &sendResult, true);
+                {
+                    std::scoped_lock callbackLock(sCallbackMutex);
+                    SteamAPI_ISteamNetworkingSockets_SendMessages(
+                        interface, 1, &networkMessage, &sendResult, true);
+                }
                 if (sendResult < 0)
                     recordViolation(connectionHandle(pending.message.connection), "network send rejected");
             }
@@ -453,8 +459,12 @@ namespace mwmp::transport
             for (std::size_t count = 0; count < 256; ++count)
             {
                 SteamNetworkingMessage_t* networkMessage = nullptr;
-                const int received = SteamAPI_ISteamNetworkingSockets_ReceiveMessagesOnPollGroup(
-                    interface, pollGroup, &networkMessage, 1);
+                int received = 0;
+                {
+                    std::scoped_lock callbackLock(sCallbackMutex);
+                    received = SteamAPI_ISteamNetworkingSockets_ReceiveMessagesOnPollGroup(
+                        interface, pollGroup, &networkMessage, 1);
+                }
                 if (received <= 0)
                     return;
 
@@ -569,7 +579,7 @@ namespace mwmp::transport
             }
             {
                 std::scoped_lock registryLock(sRegistryMutex);
-                sConnectionOwners.emplace(info.m_hConn, this);
+                sConnectionOwners.insert_or_assign(info.m_hConn, weak_from_this());
             }
         }
 
@@ -601,6 +611,7 @@ namespace mwmp::transport
 
         void markDisconnected(HSteamNetConnection handle, const char* detail, bool linger = false)
         {
+            std::scoped_lock callbackLock(sCallbackMutex);
             bool existed = false;
             {
                 std::scoped_lock lock(stateMutex);
@@ -617,8 +628,7 @@ namespace mwmp::transport
             {
                 std::string description = detail == nullptr ? std::string{} : std::string(detail);
                 description.resize(std::min<std::size_t>(description.size(), 256));
-                incoming.tryPush({ TransportEventType::Disconnected, connectionId(handle), {},
-                    std::move(description) });
+                incoming.pushDisconnected(connectionId(handle), std::move(description));
             }
         }
 
@@ -701,6 +711,7 @@ namespace mwmp::transport
 
             if (interface != nullptr)
             {
+                std::scoped_lock callbackLock(sCallbackMutex);
                 std::vector<HSteamNetConnection> handles;
                 {
                     std::scoped_lock lock(stateMutex);
@@ -712,10 +723,6 @@ namespace mwmp::transport
                     }
                     connections.clear();
                 }
-                for (const HSteamNetConnection handle : handles)
-                    SteamAPI_ISteamNetworkingSockets_CloseConnection(
-                        interface, handle, 0, "transport shutdown", false);
-
                 {
                     std::scoped_lock registryLock(sRegistryMutex);
                     for (const HSteamNetConnection handle : handles)
@@ -723,6 +730,9 @@ namespace mwmp::transport
                     if (listenSocket != k_HSteamListenSocket_Invalid)
                         sListenOwners.erase(listenSocket);
                 }
+                for (const HSteamNetConnection handle : handles)
+                    SteamAPI_ISteamNetworkingSockets_CloseConnection(
+                        interface, handle, 0, "transport shutdown", false);
 
                 if (listenSocket != k_HSteamListenSocket_Invalid)
                 {
@@ -741,15 +751,15 @@ namespace mwmp::transport
 
     std::mutex GameNetworkingSocketsTransport::Impl::sLibraryMutex;
     std::size_t GameNetworkingSocketsTransport::Impl::sLibraryUsers = 0;
-    std::mutex GameNetworkingSocketsTransport::Impl::sCallbackMutex;
+    std::recursive_mutex GameNetworkingSocketsTransport::Impl::sCallbackMutex;
     std::mutex GameNetworkingSocketsTransport::Impl::sRegistryMutex;
-    std::unordered_map<HSteamNetConnection, GameNetworkingSocketsTransport::Impl*>
+    std::unordered_map<HSteamNetConnection, std::weak_ptr<GameNetworkingSocketsTransport::Impl>>
         GameNetworkingSocketsTransport::Impl::sConnectionOwners;
-    std::unordered_map<HSteamListenSocket, GameNetworkingSocketsTransport::Impl*>
+    std::unordered_map<HSteamListenSocket, std::weak_ptr<GameNetworkingSocketsTransport::Impl>>
         GameNetworkingSocketsTransport::Impl::sListenOwners;
 
     GameNetworkingSocketsTransport::GameNetworkingSocketsTransport()
-        : mImpl(std::make_unique<Impl>())
+        : mImpl(std::make_shared<Impl>())
     {
     }
 

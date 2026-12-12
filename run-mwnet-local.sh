@@ -16,6 +16,10 @@ CLIENT_BIN="$BUILD_DIR/mwnet"
 
 data_dir="${MWNET_DATA_PATH:-}"
 client_profile="${MWNET_CLIENT_PROFILE:-$DEFAULT_CLIENT_PROFILE}"
+explicit_client_profile=false
+if [[ -n "${MWNET_CLIENT_PROFILE:-}" ]]; then
+    explicit_client_profile=true
+fi
 server_profile="${MWNET_SERVER_PROFILE:-}"
 keep_server=false
 prepare_only=false
@@ -70,10 +74,12 @@ while (($# > 0)); do
                 exit 2
             fi
             client_profile="$2"
+            explicit_client_profile=true
             shift 2
             ;;
         --client-profile=*)
             client_profile="${1#*=}"
+            explicit_client_profile=true
             shift
             ;;
         --server-profile)
@@ -166,9 +172,14 @@ seed_client_profile()
     [[ -f "$marker" ]] && return
 
     if [[ ! -d "$client_profile" ]]; then
-        printf 'Client profile not found: %s\n' "$client_profile" >&2
-        printf '%s\n' 'Use --client-profile PATH to select an existing OpenMW profile.' >&2
-        exit 1
+        if [[ "$explicit_client_profile" == true ]]; then
+            printf 'Client profile not found: %s\n' "$client_profile" >&2
+            printf '%s\n' 'Use --client-profile PATH to select an existing OpenMW profile.' >&2
+            exit 1
+        fi
+        printf '%s\n' "fresh-default-profile" > "$marker"
+        printf 'Initialized fresh local client profile in %s\n' "$CLIENT_CONFIG"
+        return
     fi
 
     for source_file in "${profile_files[@]}"; do

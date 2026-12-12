@@ -7,7 +7,10 @@ namespace mwmp::transport
     ApplicationPacketReceiver::ApplicationPacketReceiver(ApplicationPacketFlow flow,
         std::size_t maximumSnapshotSubjects)
         : mFlow(flow)
-        , mSequences(maximumSnapshotSubjects)
+        , mSequences(maximumSnapshotSubjects,
+              flow == ApplicationPacketFlow::ClientToServer && maximumSnapshotSubjects >= 256
+                  ? std::min<std::size_t>(256, maximumSnapshotSubjects / 2)
+                  : 0)
     {
     }
 

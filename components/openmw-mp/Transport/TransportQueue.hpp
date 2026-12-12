@@ -18,6 +18,7 @@ namespace mwmp::transport
             std::size_t maximumBytes = 64U * 1024U * 1024U);
 
         bool tryPush(TransportEvent event);
+        bool pushDisconnected(TransportConnectionId connection, std::string detail);
         std::optional<TransportEvent> tryPop();
         std::optional<TransportEvent> waitPop(std::chrono::milliseconds timeout);
         void close();

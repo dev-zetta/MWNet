@@ -60,6 +60,15 @@ void PlayerList::deletePlayer(mwmp::transport::TransportConnectionId guid)
 
 void PlayerList::cleanUp()
 {
+    for (auto& [guid, player] : playerList)
+    {
+        (void)guid;
+        if (player && player->reference)
+        {
+            delete player->reference;
+            player->reference = nullptr;
+        }
+    }
     playerList.clear();
 }
 
@@ -125,8 +134,8 @@ bool PlayerList::isDedicatedPlayer(const MWWorld::Ptr &ptr)
     if (ptr.mRef == nullptr)
         return false;
 
-    // Players always have 0 as their refNum and mpNum
-    if (ptr.getCellRef().getRefNum().mIndex != 0 || ptr.getCellRef().getMpNum() != 0)
+    // Dedicated players have no content-file RefNum (only PtrRegistry's generated runtime ID) and mpNum == 0.
+    if (ptr.getCellRef().getRefNum().hasContentFile() || ptr.getCellRef().getMpNum() != 0)
         return false;
 
     return (getPlayer(ptr) != nullptr);

@@ -5,9 +5,11 @@
 #include <apps/openmw-mp/Script/ScriptFunctions.hpp>
 #include <apps/openmw-mp/CellController.hpp>
 #include <cstddef>
+#include <filesystem>
 #include <fstream>
 #include <span>
 #include <stdexcept>
+#include <Script/Script.hpp>
 
 #include <apps/openmw-mp/Utils.hpp>
 
@@ -298,13 +300,44 @@ void WorldstateFunctions::ClearDestinationOverrides()
     writeWorldstate.destinationOverrides.clear();
 }
 
+namespace
+{
+    std::filesystem::path resolveMapTilePath(const char* filePath)
+    {
+        if (filePath == nullptr || *filePath == '\0')
+            throw std::invalid_argument("map tile path is empty");
+        std::error_code ec;
+        const std::filesystem::path baseDir = std::filesystem::weakly_canonical(
+            std::filesystem::path(Script::GetModDir()), ec);
+        if (ec || baseDir.empty())
+            throw std::runtime_error("failed to resolve server data directory");
+
+        std::filesystem::path candidate(filePath);
+        if (candidate.is_relative())
+            candidate = baseDir / candidate;
+        const std::filesystem::path resolved = std::filesystem::weakly_canonical(candidate, ec);
+        if (ec || resolved.empty())
+            throw std::invalid_argument("invalid map tile path");
+
+        auto baseIt = baseDir.begin();
+        auto resIt = resolved.begin();
+        for (; baseIt != baseDir.end() && resIt != resolved.end(); ++baseIt, ++resIt)
+        {
+            if (*baseIt != *resIt)
+                throw std::invalid_argument("map tile path escapes server data directory");
+        }
+        if (baseIt != baseDir.end() || resolved == baseDir)
+            throw std::invalid_argument("map tile path escapes server data directory");
+        return resolved;
+    }
+}
+
 void WorldstateFunctions::SaveMapTileImageFile(unsigned int index, const char *filePath)
 {
     BaseWorldstate& worldstate = RequireReadWorldstate();
     if (index >= worldstate.mapTiles.size())
         throw std::out_of_range("map tile index is outside the received worldstate");
-    if (filePath == nullptr || *filePath == '\0')
-        throw std::invalid_argument("map tile output path is empty");
+    const std::filesystem::path safePath = resolveMapTilePath(filePath);
 
     const std::vector<char>& imageData = worldstate.mapTiles.at(index).imageData;
     if (imageData.size() > static_cast<std::size_t>(mwmp::maxImageDataSize))
@@ -314,26 +347,32 @@ void WorldstateFunctions::SaveMapTileImageFile(unsigned int index, const char *f
     options.backup = mwmp::persistence::BackupPolicy::MaintainOne;
     options.maximumBytes = mwmp::maxImageDataSize;
     const auto bytes = std::as_bytes(std::span(imageData));
-    const auto decision = mwmp::Networking::getPtr()->queuePersistenceWrite(
-        filePath, bytes, std::move(options));
+    auto decision = mwmp::Networking::getPtr()->queuePersistenceWrite(
+        safePath, bytes, options);
+    if (decision == mwmp::persistence::QueueDecision::QueueFull)
+    {
+        mwmp::Networking::getPtr()->flushPersistence();
+        decision = mwmp::Networking::getPtr()->queuePersistenceWrite(
+            safePath, bytes, std::move(options));
+    }
     if (decision != mwmp::persistence::QueueDecision::Queued
         && decision != mwmp::persistence::QueueDecision::Coalesced)
     {
-        throw std::runtime_error(std::string("map tile persistence was rejected: ")
-            + mwmp::persistence::describe(decision));
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN,
+            "Dropped map tile persistence write: %s",
+            mwmp::persistence::describe(decision));
     }
 }
 
 void WorldstateFunctions::LoadMapTileImageFile(int cellX, int cellY, const char* filePath)
 {
-    if (filePath == nullptr || *filePath == '\0')
-        throw std::invalid_argument("map tile input path is empty");
+    const std::filesystem::path safePath = resolveMapTilePath(filePath);
 
     mwmp::MapTile mapTile;
     mapTile.x = cellX;
     mapTile.y = cellY;
 
-    std::ifstream inputFile(filePath, std::ios::binary | std::ios::ate);
+    std::ifstream inputFile(safePath, std::ios::binary | std::ios::ate);
     if (!inputFile)
         throw std::runtime_error("failed to open map tile image");
     const std::streampos size = inputFile.tellg();

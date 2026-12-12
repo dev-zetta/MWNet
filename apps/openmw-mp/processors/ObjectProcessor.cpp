@@ -8,7 +8,11 @@ typename BasePacketProcessor<T>::processors_t BasePacketProcessor<T>::processors
 
 void ObjectProcessor::Do(ObjectPacket &packet, Player &player, BaseObjectList &objectList)
 {
-    packet.Send(true);
+    (void)packet;
+    (void)objectList;
+    LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN,
+        "Ignored unimplemented inbound %s from connection %llu",
+        strPacketID.c_str(), static_cast<unsigned long long>(player.guid.value));
 }
 
 bool ObjectProcessor::ApplyCanonicalMutation(Player& player,

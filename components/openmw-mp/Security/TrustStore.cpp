@@ -2,13 +2,18 @@
 
 #include "SodiumInit.hpp"
 
+#include <components/openmw-mp/Persistence/AtomicFile.hpp>
+
 #include <boost/property_tree/json_parser.hpp>
 #include <boost/property_tree/ptree.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <charconv>
 #include <fstream>
+#include <span>
+#include <sstream>
 #include <system_error>
 
 #include <sodium.h>
@@ -21,6 +26,150 @@ namespace mwmp::security
         constexpr std::uintmax_t sMaximumTrustStoreBytes = 1024U * 1024U;
         constexpr std::size_t sMaximumTrustedServers = 4096;
         constexpr std::string_view sFingerprintPrefix = "ed25519/";
+
+        bool parseIpv4Literal(std::string_view text, std::array<std::uint8_t, 4>& out) noexcept
+        {
+            std::size_t start = 0;
+            for (std::size_t index = 0; index < 4; ++index)
+            {
+                const auto dot = index < 3 ? text.find('.', start) : std::string_view::npos;
+                if ((index < 3 && dot == std::string_view::npos)
+                    || (index == 3 && text.find('.', start) != std::string_view::npos))
+                    return false;
+                const auto part = text.substr(start, dot == std::string_view::npos ? text.size() - start : dot - start);
+                if (part.empty() || (part.size() > 1 && part.front() == '0'))
+                    return false;
+                unsigned int value = 0;
+                const auto [ptr, ec] = std::from_chars(part.data(), part.data() + part.size(), value, 10);
+                if (ec != std::errc{} || ptr != part.data() + part.size() || value > 255)
+                    return false;
+                out[index] = static_cast<std::uint8_t>(value);
+                start = dot + 1;
+            }
+            return true;
+        }
+
+        std::optional<std::string> canonicalizeIpv6Literal(std::string_view text)
+        {
+            std::string_view zone;
+            if (const auto pct = text.find('%'); pct != std::string_view::npos)
+            {
+                zone = text.substr(pct + 1);
+                text = text.substr(0, pct);
+                if (zone.empty())
+                    return std::nullopt;
+                for (const unsigned char ch : zone)
+                    if (!(std::isalnum(ch) || ch == '-' || ch == '_' || ch == '.'))
+                        return std::nullopt;
+            }
+            if (text.empty())
+                return std::nullopt;
+            const auto doubleColon = text.find("::");
+            if (doubleColon != std::string_view::npos && text.find("::", doubleColon + 2) != std::string_view::npos)
+                return std::nullopt;
+
+            auto parseSide = [](std::string_view side, std::array<std::uint16_t, 8>& words, std::size_t& count,
+                                 bool allowIpv4) noexcept {
+                count = 0;
+                if (side.empty())
+                    return true;
+                std::size_t pos = 0;
+                while (pos <= side.size())
+                {
+                    if (count >= 8)
+                        return false;
+                    const auto colon = side.find(':', pos);
+                    const auto token = side.substr(pos, colon == std::string_view::npos ? side.size() - pos : colon - pos);
+                    if (token.empty())
+                        return false;
+                    if (allowIpv4 && colon == std::string_view::npos && token.find('.') != std::string_view::npos)
+                    {
+                        std::array<std::uint8_t, 4> v4{};
+                        if (count > 6 || !parseIpv4Literal(token, v4))
+                            return false;
+                        words[count++] = static_cast<std::uint16_t>((v4[0] << 8U) | v4[1]);
+                        words[count++] = static_cast<std::uint16_t>((v4[2] << 8U) | v4[3]);
+                        return true;
+                    }
+                    if (token.size() > 4)
+                        return false;
+                    unsigned int value = 0;
+                    const auto [ptr, ec] = std::from_chars(token.data(), token.data() + token.size(), value, 16);
+                    if (ec != std::errc{} || ptr != token.data() + token.size() || value > 0xffffU)
+                        return false;
+                    words[count++] = static_cast<std::uint16_t>(value);
+                    if (colon == std::string_view::npos)
+                        break;
+                    pos = colon + 1;
+                }
+                return true;
+            };
+
+            std::array<std::uint16_t, 8> words{};
+            std::array<std::uint16_t, 8> head{};
+            std::array<std::uint16_t, 8> tail{};
+            std::size_t headCount = 0;
+            std::size_t tailCount = 0;
+            if (doubleColon == std::string_view::npos)
+            {
+                if (!parseSide(text, head, headCount, true) || headCount != 8)
+                    return std::nullopt;
+                words = head;
+            }
+            else
+            {
+                if (!parseSide(text.substr(0, doubleColon), head, headCount, false)
+                    || !parseSide(text.substr(doubleColon + 2), tail, tailCount, true)
+                    || headCount + tailCount >= 8)
+                    return std::nullopt;
+                for (std::size_t index = 0; index < headCount; ++index)
+                    words[index] = head[index];
+                for (std::size_t index = 0; index < tailCount; ++index)
+                    words[8 - tailCount + index] = tail[index];
+            }
+
+            std::size_t bestStart = 8;
+            std::size_t bestLen = 0;
+            for (std::size_t index = 0; index < 8;)
+            {
+                if (words[index] != 0)
+                {
+                    ++index;
+                    continue;
+                }
+                std::size_t len = 0;
+                while (index + len < 8 && words[index + len] == 0)
+                    ++len;
+                if (len > 1 && len > bestLen)
+                {
+                    bestStart = index;
+                    bestLen = len;
+                }
+                index += len;
+            }
+
+            std::ostringstream out;
+            out << std::hex;
+            for (std::size_t index = 0; index < 8;)
+            {
+                if (index == bestStart)
+                {
+                    out << "::";
+                    index += bestLen;
+                    continue;
+                }
+                if (index > 0 && index != bestStart + bestLen)
+                    out << ':';
+                out << words[index++];
+            }
+            if (!zone.empty())
+            {
+                out << '%';
+                for (const unsigned char ch : zone)
+                    out << static_cast<char>(std::tolower(ch));
+            }
+            return out.str();
+        }
     }
 
     TrustStore::TrustStore(std::filesystem::path path) noexcept
@@ -171,22 +320,24 @@ namespace mwmp::security
         while (host.size() > 1 && host.back() == '.')
             host.remove_suffix(1);
 
+        if (host.find(':') != std::string_view::npos)
+        {
+            const auto normalizedIpv6 = canonicalizeIpv6Literal(host);
+            if (!normalizedIpv6)
+                return std::nullopt;
+            return '[' + *normalizedIpv6 + "]:" + std::to_string(port);
+        }
+
         std::string canonical;
         canonical.reserve(host.size() + 8);
-        bool ipv6 = false;
         for (const unsigned char character : host)
         {
-            if (character == ':')
-                ipv6 = true;
-            if (!(std::isalnum(character) || character == '.' || character == '-'
-                    || character == '_' || character == ':' || character == '%'))
+            if (!(std::isalnum(character) || character == '.' || character == '-' || character == '_'))
                 return std::nullopt;
             canonical.push_back(static_cast<char>(std::tolower(character)));
         }
         if (canonical.empty())
             return std::nullopt;
-        if (ipv6)
-            canonical = '[' + canonical + ']';
         canonical += ':' + std::to_string(port);
         return canonical;
     }
@@ -223,41 +374,18 @@ namespace mwmp::security
             }
             root.add_child("servers", servers);
 
-            std::error_code filesystemError;
-            if (!mPath.parent_path().empty())
-                std::filesystem::create_directories(mPath.parent_path(), filesystemError);
-            if (filesystemError)
+            std::ostringstream serialized;
+            boost::property_tree::write_json(serialized, root, false);
+            const std::string payload = serialized.str();
+            persistence::AtomicWriteOptions writeOptions;
+            writeOptions.backup = persistence::BackupPolicy::None;
+            writeOptions.ownerOnly = true;
+            writeOptions.maximumBytes = sMaximumTrustStoreBytes;
+            std::string writeError;
+            if (!persistence::writeFileAtomically(
+                    mPath, std::as_bytes(std::span(payload)), writeOptions, writeError))
             {
-                error = "failed to create the trust store directory: " + filesystemError.message();
-                return false;
-            }
-
-            std::filesystem::path temporary = mPath;
-            temporary += ".tmp";
-            {
-                std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
-                boost::property_tree::write_json(output, root, false);
-                output.flush();
-                if (!output)
-                {
-                    error = "failed to flush the temporary trust store";
-                    return false;
-                }
-            }
-            std::filesystem::permissions(temporary,
-                std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
-                std::filesystem::perm_options::replace, filesystemError);
-            if (filesystemError)
-            {
-                error = "failed to restrict trust store permissions: " + filesystemError.message();
-                std::filesystem::remove(temporary, filesystemError);
-                return false;
-            }
-            std::filesystem::rename(temporary, mPath, filesystemError);
-            if (filesystemError)
-            {
-                error = "failed to atomically replace the trust store: " + filesystemError.message();
-                std::filesystem::remove(temporary, filesystemError);
+                error = "failed to atomically write the trust store: " + writeError;
                 return false;
             }
             return true;

@@ -13,6 +13,8 @@ import sys
 import tarfile
 import tempfile
 
+import mwnet_temp
+
 
 def sha256(path):
     digest = hashlib.sha256()
@@ -23,6 +25,7 @@ def sha256(path):
 
 
 def main():
+    mwnet_temp.configure_temp_environment()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--server-only', action='store_true', help='Omit the game client and resources')
     parser.add_argument('--source-dir', type=Path, required=True)

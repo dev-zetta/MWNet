@@ -106,6 +106,7 @@ def generate(root: pathlib.Path) -> dict[str, object]:
             "MWNet",
             mwnet_version,
             f"git+{REPOSITORY}.git@{revision}" if REPOSITORY else "NOASSERTION",
+            "GPL-3.0-or-later",
             comment=(
                 "License terms are recorded in LICENSE. The inherited TES3MP "
                 "additional terms and platform redistribution obligations are "
@@ -139,14 +140,40 @@ def generate(root: pathlib.Path) -> dict[str, object]:
         ),
     ]
 
-    for name, version, url, license_id in (
+    runtime_dependencies = (
         ("libcurl", ">=7.85", "https://curl.se/libcurl/", "curl"),
         ("Boost", ">=1.70", "https://www.boost.org/", "BSL-1.0"),
-        ("SQLite3", None, "https://sqlite.org/", "NOASSERTION"),
-        ("Caddy", "2.10.2", "https://caddyserver.com/", "Apache-2.0"),
-    ):
+        ("SQLite3", ">=3.41.1", "https://sqlite.org/", "blessing"),
+        ("OpenSSL", ">=3.0", "https://www.openssl.org/", "Apache-2.0"),
+        ("Protobuf", ">=3.21", "https://protobuf.dev/", "BSD-3-Clause"),
+        ("LuaJIT", "2.1", "https://luajit.org/", "MIT"),
+        ("MyGUI", "3.4.3", "https://github.com/MyGUI/mygui", "MIT"),
+        ("RecastNavigation", "03259f3287ff8330f0d66fcd98d022edddffaa97", "https://github.com/OpenMW/recastnavigation", "Zlib"),
+        ("OpenSceneGraph", ">=3.6.5", "https://github.com/OpenMW/osg", "LGPL-2.1-only WITH WxWindows-exception-3.1"),
+        ("SDL2", ">=2.24", "https://www.libsdl.org/", "Zlib"),
+        ("FFmpeg", ">=4.4", "https://ffmpeg.org/", "LGPL-2.1-or-later"),
+        ("OpenAL-Soft", ">=1.19", "https://openal-soft.org/", "LGPL-2.0-or-later"),
+        ("Bullet", ">=3.17", "https://pybullet.org/", "Zlib"),
+        ("Qt6", ">=6.2", "https://www.qt.io/", "LGPL-3.0-only"),
+        ("ICU", ">=70.1", "https://icu.unicode.org/", "ICU"),
+        ("yaml-cpp", "c2680200486572baf8221ba052ef50b58ecd816e", "https://github.com/jbeder/yaml-cpp", "MIT"),
+    )
+    for name, version, url, license_id in runtime_dependencies:
         packages.append(package(f"SPDXRef-Package-{name}", name, version, url, license_id,
-                                comment="Public discovery dependency; resolve the exact binary package in release artifacts."))
+                                comment="Compiled or linked runtime dependency; resolve exact binary package versions in release artifacts."))
+
+    packages.append(package("SPDXRef-Package-Caddy", "Caddy", "2.10.2", "https://caddyserver.com/", "Apache-2.0",
+                            comment="Optional external container reverse proxy for public discovery deployment; not linked into MWNet binaries."))
+
+    for name, rel_path, license_id in (
+        ("CoreScripts", "files/mwnet/core-scripts", "MIT"),
+        ("dkjson", "files/mwnet/core-scripts/lib/lua/dkjson.lua", "MIT"),
+        ("DejaVuFonts", "files/data/fonts", "Bitstream-Vera"),
+        ("DemonicLettersFont", "files/data/fonts", "LicenseRef-DemonicLetters"),
+        ("MysticCardsFont", "files/data/fonts", "OFL-1.1"),
+    ):
+        packages.append(package(f"SPDXRef-Bundled-{name}", name, None, "NOASSERTION", license_id,
+                                comment=f"Bundled in repository under {rel_path}."))
 
     packages[0]["sourceInfo"] = f"Git revision: {revision}"
 
@@ -163,8 +190,8 @@ def generate(root: pathlib.Path) -> dict[str, object]:
         },
     ]
 
-    known = {"GameNetworkingSockets", "libsodium"}
-    for dependency in ("GameNetworkingSockets", "libsodium", "libcurl", "Boost", "SQLite3", "Caddy"):
+    ignored_extern = {"GameNetworkingSockets", "libsodium", "breakpad", "sol_config", "fetched"}
+    for dependency in ("GameNetworkingSockets", "libsodium", *(item[0] for item in runtime_dependencies)):
         relationships.append(
             {
                 "spdxElementId": "SPDXRef-Package-MWNet",
@@ -172,10 +199,18 @@ def generate(root: pathlib.Path) -> dict[str, object]:
                 "relatedSpdxElement": f"SPDXRef-Package-{dependency}",
             }
         )
+    for bundled_name in ("CoreScripts", "dkjson", "DejaVuFonts", "DemonicLettersFont", "MysticCardsFont"):
+        relationships.append(
+            {
+                "spdxElementId": "SPDXRef-Package-MWNet",
+                "relationshipType": "CONTAINS",
+                "relatedSpdxElement": f"SPDXRef-Bundled-{bundled_name}",
+            }
+        )
 
     extern_root = root / "extern"
     for dependency_path in sorted(path for path in extern_root.iterdir() if path.is_dir()):
-        if dependency_path.name in known:
+        if dependency_path.name in ignored_extern or not any(dependency_path.iterdir()):
             continue
         safe_name = re.sub(r"[^A-Za-z0-9.-]", "-", dependency_path.name)
         spdx_id = f"SPDXRef-Bundled-{safe_name}"

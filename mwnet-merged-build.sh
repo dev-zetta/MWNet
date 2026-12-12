@@ -120,7 +120,7 @@ echo -e "Detected distribution: $DISTRO $DISTROCODE"
 
 if [ "$CMAKE_LOCAL" = true ]; then
   export PATH=/usr/local/bin:$PATH
-  export LD_LIBRARY_PATH=/usr/local/lib64:/usr/local/lib:"$LD_LIBRARY_PATH"
+  export LD_LIBRARY_PATH="/usr/local/lib64:/usr/local/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 
 # Clean build
@@ -149,9 +149,9 @@ if [[ $INSTALL == true && $SKIP_PACKAGE_INSTALL == false ]]; then
         git \
         libboost-all-dev \
         libsdl2-dev \
-        qtbase5-dev \
-        qttools5-dev \
-        libqt5opengl5-dev \
+        qt6-base-dev \
+        qt6-tools-dev \
+        libqt6opengl6-dev \
         libopenscenegraph-dev \
         libavcodec-dev \
         libavformat-dev \
@@ -170,7 +170,9 @@ if [[ $INSTALL == true && $SKIP_PACKAGE_INSTALL == false ]]; then
         libyaml-cpp-dev \
         libcollada-dom-dev \
         libsqlite3-dev \
-        libqt5svg5-dev \
+        libqt6svg6-dev \
+        libcurl4-openssl-dev \
+        libicu-dev \
         libsodium-dev \
         libssl-dev \
         libprotobuf-dev \
@@ -185,7 +187,10 @@ if [[ $INSTALL == true && $SKIP_PACKAGE_INSTALL == false ]]; then
         git \
         boost \
         sdl2 \
-        qt5-base \
+        qt6-base \
+        qt6-svg \
+        curl \
+        icu \
         openscenegraph \
         ffmpeg \
         mygui \
@@ -209,7 +214,10 @@ if [[ $INSTALL == true && $SKIP_PACKAGE_INSTALL == false ]]; then
         git \
         boost-devel \
         SDL2-devel \
-        qt5-qtbase-devel \
+        qt6-qtbase-devel \
+        qt6-qtsvg-devel \
+        libcurl-devel \
+        libicu-devel \
         OpenSceneGraph-devel \
         ffmpeg-devel \
         mygui-devel \
@@ -262,7 +270,9 @@ if [ $INSTALL == true ] || [ $REBUILD == true ]; then
       -DBUILD_MWINIIMPORTER=OFF \
       -DBUILD_OPENMW=OFF \
       -DBUILD_NIFTEST=OFF \
-      -DBUILD_WIZARD=OFF"
+      -DBUILD_WIZARD=OFF \
+      -DBUILD_NAVMESHTOOL=OFF \
+      -DBUILD_BULLETOBJECTTOOL=OFF"
   else
     echo -e "Building full client and server"
     CMAKE_PARAMS="$CMAKE_PARAMS \

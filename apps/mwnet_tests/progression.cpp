@@ -52,6 +52,23 @@ namespace
         EXPECT(ledger.find(7)->attributes[0].base == 45);
         EXPECT(ledger.applyAttributes(7, true, { &allowed, 1 }).decision
             == ProgressionDecision::FullClientSnapshot);
+
+        AttributeProgressionChange modified = allowed;
+        modified.stat.base = ledger.find(7)->attributes[0].base;
+        modified.stat.modifier = 100000.0f;
+        EXPECT(ledger.previewAttributes(7, false, { &modified, 1 }).decision
+            == ProgressionDecision::InvalidStat);
+
+        AttributeProgressionChange secondAttr{ 1, state.attributes[1], 0 };
+        secondAttr.stat.base += 5;
+        AttributeProgressionChange thirdAttr{ 2, state.attributes[2], 0 };
+        thirdAttr.stat.base += 5;
+        AttributeProgressionChange fourthAttr{ 3, state.attributes[3], 0 };
+        fourthAttr.stat.base += 5;
+        EXPECT(ledger.applyAttributes(7, false, { &secondAttr, 1 }).applied());
+        EXPECT(ledger.applyAttributes(7, false, { &thirdAttr, 1 }).applied());
+        EXPECT(ledger.applyAttributes(7, false, { &fourthAttr, 1 }).decision
+            == ProgressionDecision::UnauthorizedAttributeChange);
     }
 
     void testSkillAndLevelBounds()

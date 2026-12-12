@@ -18,6 +18,9 @@ from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "CI"))
+import mwnet_temp  # noqa: E402
+mwnet_temp.configure_temp_environment()
 spec = importlib.util.spec_from_file_location("mwnet_linux_packager", ROOT / "CI/package_mwnet_linux.py")
 PACKAGER = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(PACKAGER)

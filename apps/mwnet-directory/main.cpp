@@ -21,6 +21,7 @@ namespace
         asio::io_context io;
         asio::thread_pool workers{2};
         asio::steady_timer timer{io};
+        asio::steady_timer acceptBackoff{io};
         Directory directory;
         std::atomic_bool stop{false};
         bool localTest, proxy, healthy = true;
@@ -82,8 +83,27 @@ namespace
                 else if (target == "/metrics") { reply.status = 200; reply.body = mService.directory.metrics(); }
                 else
                 {
-                    std::string source = mStream.socket().remote_endpoint().address().to_string();
-                    if (mService.proxy)
+                    const auto remoteAddress = mStream.socket().remote_endpoint().address();
+                    std::string source = remoteAddress.to_string();
+                    const auto isPrivateOrLoopback = [](const asio::ip::address& addr) {
+                        if (addr.is_loopback()) return true;
+                        if (addr.is_v4())
+                        {
+                            const auto b = addr.to_v4().to_bytes();
+                            return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)
+                                || (b[0] == 192 && b[1] == 168);
+                        }
+                        const auto v6 = addr.to_v6();
+                        if (v6.is_v4_mapped())
+                        {
+                            const auto b = asio::ip::make_address_v4(asio::ip::v4_mapped, v6).to_bytes();
+                            return b[0] == 127 || b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)
+                                || (b[0] == 192 && b[1] == 168);
+                        }
+                        const auto b = v6.to_bytes();
+                        return (b[0] & 0xfeU) == 0xfcU || v6.is_link_local();
+                    };
+                    if (mService.proxy && isPrivateOrLoopback(remoteAddress))
                     {
                         const auto header = request.find("X-Real-IP");
                         if (header != request.end())
@@ -116,7 +136,22 @@ namespace
     void accept(Service& service, tcp::acceptor& acceptor)
     {
         acceptor.async_accept([&](beast::error_code error,tcp::socket socket) {
-            if (!error && service.connections < 32) std::make_shared<Connection>(service,std::move(socket))->start();
+            if (error)
+            {
+                if (!service.stop)
+                {
+                    service.acceptBackoff.expires_after(std::chrono::milliseconds(50));
+                    service.acceptBackoff.async_wait([&](beast::error_code waitError) {
+                        if (!waitError && !service.stop) accept(service, acceptor);
+                    });
+                }
+                return;
+            }
+            beast::error_code endpointError;
+            const auto remote = socket.remote_endpoint(endpointError);
+            const bool loopback = !endpointError && remote.address().is_loopback();
+            if (service.connections < 32 || (loopback && service.connections < 36))
+                std::make_shared<Connection>(service,std::move(socket))->start();
             if (!service.stop) accept(service,acceptor);
         });
     }

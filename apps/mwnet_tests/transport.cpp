@@ -65,6 +65,11 @@ namespace
         EXPECT(!queue.tryPush(std::move(mismatch)));
 
         EXPECT(!queue.tryPush(makeMessage(connection, protocol::limits::normalMessageBytes + 1)));
+        TransportQueue saturated(1, protocol::envelopeBytes + 8);
+        EXPECT(saturated.tryPush(makeMessage(connection)));
+        EXPECT(!saturated.tryPush(makeMessage(connection)));
+        EXPECT(saturated.pushDisconnected(connection, "guaranteed disconnect"));
+        EXPECT(saturated.size() == 2);
         queue.close();
         EXPECT(queue.closed());
         EXPECT(!queue.tryPush(makeMessage(connection)));
@@ -314,6 +319,24 @@ namespace
         EXPECT(!server.sendTo(protocol::ApplicationPacketId::ChatMessage,
             77, { 2 }, body, error));
         EXPECT(error.code == TransportErrorCode::Closed);
+
+        EXPECT(server.addConnection({ 0x1 }, false));
+        EXPECT(server.addConnection({ 4 }, false));
+        serverTransport.sent.clear();
+        EXPECT(server.sendToAll(protocol::ApplicationPacketId::ChatMessage,
+            88, body, error));
+        EXPECT(serverTransport.sent.size() == 1);
+        EXPECT(serverTransport.sent[0].connection == TransportConnectionId{ 3 });
+        server.setBroadcastReady({ 0x1 }, true);
+        serverTransport.sent.clear();
+        EXPECT(server.sendToAll(protocol::ApplicationPacketId::ChatMessage,
+            89, body, error));
+        EXPECT(serverTransport.sent.size() == 2);
+        server.setBroadcastReady({ 4 }, true);
+        serverTransport.sent.clear();
+        EXPECT(server.sendToAll(protocol::ApplicationPacketId::ChatMessage,
+            90, body, error));
+        EXPECT(serverTransport.sent.size() == 3);
     }
 
     void testApplicationPacketReceiver()

@@ -43,10 +43,22 @@ namespace mwmp::mechanics
         if (fullSnapshot)
             return { ProgressionDecision::FullClientSnapshot, found->second };
 
+        constexpr float sMaximumClientStatModifier = 500.0f;
+
+        auto countBits = [](std::uint8_t mask) noexcept {
+            int bits = 0;
+            while (mask != 0)
+            {
+                bits += (mask & 1U);
+                mask >>= 1U;
+            }
+            return bits;
+        };
+
         PlayerProgressionState candidate = found->second;
         std::array<bool, PlayerProgressionState::AttributeCount> seen{};
-        std::size_t increasedAttributes = 0;
-        double totalAttributeIncrease = 0;
+        double totalAttributeIncrease = static_cast<double>(candidate.attributeIncreasesThisLevel);
+        std::uint8_t attributeMask = candidate.increasedAttributeMaskThisLevel;
         for (const AttributeProgressionChange& change : changes)
         {
             if (change.index >= candidate.attributes.size())
@@ -54,7 +66,8 @@ namespace mwmp::mechanics
             if (seen[change.index])
                 return { ProgressionDecision::DuplicateIndex, found->second };
             seen[change.index] = true;
-            if (!validStat(change.stat) || change.skillIncrease < 0
+            if (!validStat(change.stat) || change.stat.modifier > sMaximumClientStatModifier
+                || change.skillIncrease < 0
                 || change.skillIncrease > MaximumSkillIncrease)
             {
                 return { ProgressionDecision::InvalidStat, found->second };
@@ -65,14 +78,17 @@ namespace mwmp::mechanics
                 = static_cast<double>(change.stat.base) - current.base;
             if (baseDelta > 0)
             {
-                ++increasedAttributes;
+                const double roundedDelta = std::ceil(baseDelta);
+                attributeMask = static_cast<std::uint8_t>(attributeMask | (1U << change.index));
                 totalAttributeIncrease += baseDelta;
                 if (candidate.levelProgress < 10 || baseDelta > 5
-                    || increasedAttributes > 3 || totalAttributeIncrease > 15)
+                    || countBits(attributeMask) > 3 || totalAttributeIncrease > 15)
                 {
                     return { ProgressionDecision::UnauthorizedAttributeChange,
                         found->second };
                 }
+                candidate.attributeIncreasesThisLevel += static_cast<std::int32_t>(roundedDelta);
+                candidate.increasedAttributeMaskThisLevel = attributeMask;
             }
             else if (baseDelta < -1)
             {
@@ -125,7 +141,7 @@ namespace mwmp::mechanics
             if (seen[change.index])
                 return { ProgressionDecision::DuplicateIndex, found->second };
             seen[change.index] = true;
-            if (!validStat(change.stat))
+            if (!validStat(change.stat) || change.stat.modifier > 500.0f)
                 return { ProgressionDecision::InvalidStat, found->second };
 
             const ProgressionStat& current = candidate.skills[change.index];
@@ -182,6 +198,11 @@ namespace mwmp::mechanics
         PlayerProgressionState candidate = current;
         candidate.level = level;
         candidate.levelProgress = levelProgress;
+        if (levelUp)
+        {
+            candidate.attributeIncreasesThisLevel = 0;
+            candidate.increasedAttributeMaskThisLevel = 0;
+        }
         return { ProgressionDecision::Applied, std::move(candidate) };
     }
 
@@ -223,9 +244,11 @@ namespace mwmp::mechanics
         const auto valid = [](float value) {
             return std::isfinite(value) && std::abs(value) <= MaximumStatValue;
         };
-        return valid(stat.base) && stat.base >= 0 && valid(stat.modifier)
-            && valid(stat.current) && valid(stat.damage) && valid(stat.progress)
-            && stat.progress >= 0;
+        return valid(stat.base) && stat.base >= 0
+            && valid(stat.modifier) && stat.modifier >= 0
+            && valid(stat.current)
+            && valid(stat.damage) && stat.damage >= 0
+            && valid(stat.progress) && stat.progress >= 0;
     }
 
     bool PlayerProgressionLedger::validState(

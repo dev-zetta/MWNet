@@ -75,6 +75,7 @@ void PacketRecordDynamic::Packet(bool send)
         {
             LOG_MESSAGE_SIMPLE(TimedLog::LOG_ERROR, "Processed invalid ID_RECORD_DYNAMIC packet about unimplemented recordsType %i",
                 worldstate->recordsType);
+            invalidate(protocol::CodecError::InvalidValue);
             return;
         }
     }
@@ -139,6 +140,11 @@ void PacketRecordDynamic::Packet(bool send)
             Utils::resetVector(worldstate->soundRecords, worldstate->recordsCount);
         else if (worldstate->recordsType == mwmp::RECORD_TYPE::STATIC)
             Utils::resetVector(worldstate->staticRecords, worldstate->recordsCount);
+        else
+        {
+            invalidate(protocol::CodecError::InvalidValue);
+            return;
+        }
     }
 
     if (worldstate->recordsType == mwmp::RECORD_TYPE::SPELL)

@@ -423,7 +423,7 @@ void DedicatedActor::setPtr(const MWWorld::Ptr& newPtr)
     ptr = newPtr;
 
     refId = ptr.getCellRef().getRefId().getRefIdString();
-    refNum = ptr.getCellRef().getRefNum().mIndex;
+    refNum = ptr.getCellRef().getRefNum().hasContentFile() ? ptr.getCellRef().getRefNum().mIndex : 0U;
     mpNum = ptr.getCellRef().getMpNum();
 
     position = ptr.getRefData().getPosition();

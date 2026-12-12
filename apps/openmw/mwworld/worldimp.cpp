@@ -761,6 +761,7 @@ namespace MWWorld
             MWWorld::Ptr mPtr;
             CellStore* mCellStore;
             ESM::Position mPosition;
+            ESM::RefNum mFullRefNum;
             unsigned int mRefNum;
             unsigned int mMpNum;
         };
@@ -777,8 +778,12 @@ namespace MWWorld
                 if (Misc::StringUtils::ciEqual(refId.getRefIdString(), mergedRef->mRef.getRefId().getRefIdString()))
                 {
                     MWWorld::Ptr ptr(mergedRef, cellStore);
+                    if (ptr == getPlayerPtr())
+                        continue;
+                    const ESM::RefNum fullRefNum = ptr.getCellRef().getRefNum();
+                    const unsigned int contentRefNum = fullRefNum.hasContentFile() ? fullRefNum.mIndex : 0U;
                     pendingReplacements.push_back({ ptr, cellStore, ptr.getRefData().getPosition(),
-                        ptr.getCellRef().getRefNum().mIndex, ptr.getCellRef().getMpNum() });
+                        fullRefNum, contentRefNum, ptr.getCellRef().getMpNum() });
                 }
             }
         }
@@ -787,17 +792,31 @@ namespace MWWorld
         {
             MWWorld::Ptr ptr = replacement.mPtr;
             if (ptr == getPlayerPtr())
-                throw std::runtime_error("can not replace player object");
+                continue;
+
+            mwmp::DedicatedPlayer* dedicatedPlayer = mwmp::PlayerList::isDedicatedPlayer(ptr)
+                ? mwmp::PlayerList::getPlayer(ptr)
+                : nullptr;
 
             MWWorld::ManualRef reference(getStore(), refId, 1);
 
-            ptr.getCellRef().unsetRefNum();
-            ptr.getCellRef().setMpNum(0);
+            // Keep RefNum intact during deleteObject so PtrRegistry::remove erases the old entry cleanly.
             deleteObject(ptr);
 
             MWWorld::Ptr newPtr = placeObject(reference.getPtr(), replacement.mCellStore, replacement.mPosition);
-            newPtr.getCellRef().setRefNum(replacement.mRefNum);
+            if (replacement.mFullRefNum.hasContentFile())
+            {
+                mWorldModel.deregisterLiveCellRef(*newPtr.mRef);
+                newPtr.getCellRef().setRefNum(replacement.mFullRefNum);
+                mWorldModel.registerPtr(newPtr);
+            }
             newPtr.getCellRef().setMpNum(replacement.mMpNum);
+
+            if (dedicatedPlayer != nullptr)
+            {
+                dedicatedPlayer->setPtr(newPtr);
+                continue;
+            }
 
             // Update Ptrs for LocalActors and DedicatedActors
             if (newPtr.getClass().isActor())

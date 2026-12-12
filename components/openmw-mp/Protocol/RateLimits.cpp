@@ -55,11 +55,18 @@ namespace mwmp::protocol
 
     bool ChatRateLimiter::consume(Clock::time_point now) noexcept
     {
-        while (!mMessages.empty() && now - mMessages.front() >= sWindow)
-            mMessages.pop_front();
-        if (mMessages.size() >= limits::chatMessagesPerWindow)
+        try
+        {
+            while (!mMessages.empty() && now - mMessages.front() >= sWindow)
+                mMessages.pop_front();
+            if (mMessages.size() >= limits::chatMessagesPerWindow)
+                return false;
+            mMessages.push_back(now);
+            return true;
+        }
+        catch (...)
+        {
             return false;
-        mMessages.push_back(now);
-        return true;
+        }
     }
 }

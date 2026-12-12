@@ -100,7 +100,9 @@ namespace mwmp::session
         if (event.type == transport::TransportEventType::Disconnected)
         {
             std::scoped_lock lock(mMutex);
-            mSessions.erase(event.connection.value);
+            const bool erased = mSessions.erase(event.connection.value) != 0;
+            if (!erased && mEndpoint == Endpoint::Server)
+                return std::nullopt;
             return event;
         }
         if (event.type != transport::TransportEventType::Message)

@@ -273,7 +273,7 @@ mwmp::Target MechanicsHelper::getTarget(const MWWorld::Ptr& ptr)
             {
                 target.isPlayer = false;
                 target.refId = ptrRef->getRefId().getRefIdString();
-                target.refNum = ptrRef->getRefNum().mIndex;
+                target.refNum = ptrRef->getRefNum().hasContentFile() ? ptrRef->getRefNum().mIndex : 0U;
                 target.mpNum = ptrRef->getMpNum();
                 target.name = std::string(ptr.getClass().getName(ptr));
             }
@@ -316,7 +316,7 @@ void MechanicsHelper::assignAttackTarget(Attack* attack, const MWWorld::Ptr& tar
 
         attack->target.isPlayer = false;
         attack->target.refId = targetRef->getRefId().getRefIdString();
-        attack->target.refNum = targetRef->getRefNum().mIndex;
+        attack->target.refNum = targetRef->getRefNum().hasContentFile() ? targetRef->getRefNum().mIndex : 0U;
         attack->target.mpNum = targetRef->getMpNum();
     }
 }

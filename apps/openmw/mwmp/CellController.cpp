@@ -405,7 +405,9 @@ std::string CellController::generateMapIndex(int refNum, int mpNum)
 
 std::string CellController::generateMapIndex(MWWorld::Ptr ptr)
 {
-    return generateMapIndex(ptr.getCellRef().getRefNum().mIndex, ptr.getCellRef().getMpNum());
+    const unsigned int contentRefNum = ptr.getCellRef().getRefNum().hasContentFile()
+        ? ptr.getCellRef().getRefNum().mIndex : 0U;
+    return generateMapIndex(contentRefNum, ptr.getCellRef().getMpNum());
 }
 
 std::string CellController::generateMapIndex(BaseActor baseActor)

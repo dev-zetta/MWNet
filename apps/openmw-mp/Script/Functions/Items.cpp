@@ -114,6 +114,8 @@ int ItemFunctions::GetEquipmentChangesSlot(unsigned short pid, unsigned int chan
     Player* player;
     GET_PLAYER(pid, player, 0);
 
+    if (changeIndex >= player->equipmentIndexChanges.size())
+        throw std::out_of_range("equipment change index out of range");
 
     return player->equipmentIndexChanges[changeIndex];
 }
@@ -121,7 +123,10 @@ int ItemFunctions::GetEquipmentChangesSlot(unsigned short pid, unsigned int chan
 const char *ItemFunctions::GetEquipmentItemRefId(unsigned short pid, unsigned short slot)
 {
     Player *player;
-    GET_PLAYER(pid, player, 0);
+    GET_PLAYER(pid, player, "");
+
+    if (slot >= MWWorld::InventoryStore::Slots)
+        throw std::out_of_range("equipment slot out of range");
 
     return player->equipmentItems[slot].refId.c_str();
 }
@@ -131,6 +136,9 @@ int ItemFunctions::GetEquipmentItemCount(unsigned short pid, unsigned short slot
     Player *player;
     GET_PLAYER(pid, player, 0);
 
+    if (slot >= MWWorld::InventoryStore::Slots)
+        throw std::out_of_range("equipment slot out of range");
+
     return player->equipmentItems[slot].count;
 }
 
@@ -139,6 +147,9 @@ int ItemFunctions::GetEquipmentItemCharge(unsigned short pid, unsigned short slo
     Player *player;
     GET_PLAYER(pid, player, 0);
 
+    if (slot >= MWWorld::InventoryStore::Slots)
+        throw std::out_of_range("equipment slot out of range");
+
     return player->equipmentItems[slot].charge;
 }
 
@@ -146,6 +157,9 @@ double ItemFunctions::GetEquipmentItemEnchantmentCharge(unsigned short pid, unsi
 {
     Player *player;
     GET_PLAYER(pid, player, 0);
+
+    if (slot >= MWWorld::InventoryStore::Slots)
+        throw std::out_of_range("equipment slot out of range");
 
     return player->equipmentItems[slot].enchantmentCharge;
 }

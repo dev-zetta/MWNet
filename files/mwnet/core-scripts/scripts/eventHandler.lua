@@ -771,10 +771,19 @@ eventHandler.OnGUIAction = function(pid, idGui, data)
 
                     local targetName = Players[pid].confiscationTargetName
                     local targetPlayer = logicHandler.GetPlayerByName(targetName)
+                    local numericIndex = tonumber(data)
+
+                    if targetPlayer == nil or numericIndex == nil then
+                        if targetPlayer ~= nil then
+                            targetPlayer:SetConfiscationState(false)
+                        end
+                        Players[pid].confiscationTargetName = nil
+                        return
+                    end
 
                     -- Because the window's item index starts from 0 while the Lua table for
                     -- inventories starts from 1, adjust the former here
-                    local inventoryItemIndex = data + 1
+                    local inventoryItemIndex = math.floor(numericIndex) + 1
                     local item = targetPlayer.data.inventory[inventoryItemIndex]
 
                     if item ~= nil then
@@ -810,10 +819,24 @@ eventHandler.OnGUIAction = function(pid, idGui, data)
 
                 elseif idGui == config.customMenuIds.menuHelper and Players[pid].currentCustomMenu ~= nil then
 
-                    local buttonIndex = tonumber(data) + 1
+                    local numericButton = tonumber(data)
+                    if numericButton == nil or Players[pid].displayedMenuButtons == nil then
+                        Players[pid].currentCustomMenu = nil
+                        return
+                    end
+
+                    local buttonIndex = math.floor(numericButton) + 1
                     local buttonPressed = Players[pid].displayedMenuButtons[buttonIndex]
+                    if buttonPressed == nil then
+                        Players[pid].currentCustomMenu = nil
+                        return
+                    end
 
                     local destination = menuHelper.GetButtonDestination(pid, buttonPressed)
+                    if destination == nil then
+                        Players[pid].currentCustomMenu = nil
+                        return
+                    end
 
                     Players[pid].previousCustomMenu = Players[pid].currentCustomMenu
                     menuHelper.ProcessEffects(pid, destination.effects)
@@ -821,6 +844,8 @@ eventHandler.OnGUIAction = function(pid, idGui, data)
                     if destination.targetMenu ~= nil then
                         menuHelper.DisplayMenu(pid, destination.targetMenu)
                         Players[pid].currentCustomMenu = destination.targetMenu
+                    else
+                        Players[pid].currentCustomMenu = nil
                     end
                 end
             else
@@ -2813,7 +2838,10 @@ eventHandler.OnContainer = function(pid, cellDescription)
     -- the 0.8.1 callback as the post-commit persistence and synchronization boundary.
     LoadedCells[cellDescription]:SaveContainers(pid)
 
-    if pendingEvent.subAction == enumerations.containerSub.RESTOCK_RESULT and
+    if pendingEvent.subAction == enumerations.containerSub.REPLY_TO_REQUEST then
+        LoadedCells[cellDescription].isRequestingContainerData = false
+        LoadedCells[cellDescription].containerRequestPid = nil
+    elseif pendingEvent.subAction == enumerations.containerSub.RESTOCK_RESULT and
         pendingContainerRestocks[pid] ~= nil and
         pendingContainerRestocks[pid][cellDescription] ~= nil then
         for _, object in pairs(pendingEvent.objects) do
@@ -2891,21 +2919,70 @@ eventHandler.OnRecordDynamic = function(pid)
         mwnet.ReadReceivedWorldstate()
 
         local recordNumericalType = mwnet.GetRecordType(pid)
+        local rawRecordTypeName = tableHelper.getIndexByValue(enumerations.recordType, recordNumericalType)
+        if rawRecordTypeName == nil then
+            mwnet.LogMessage(enumerations.log.WARN, "Rejected RecordDynamic for unknown recordNumericalType " ..
+                tostring(recordNumericalType))
+            return
+        end
+
+        local storeType = string.lower(rawRecordTypeName)
+        local recordStore = RecordStores[storeType]
+        local isEnchantable = tableHelper.containsValue(config.enchantableRecordTypes, storeType)
+        local isCraftableType = storeType == "spell" or storeType == "potion" or storeType == "enchantment" or isEnchantable
+
+        if recordStore == nil or not isCraftableType then
+            mwnet.LogMessage(enumerations.log.WARN, "Rejected client RecordDynamic for disallowed store type " ..
+                tostring(storeType))
+            return
+        end
 
         -- Iterate through the records in the RecordDynamic packet and only sync and save them
-        -- if all their names are allowed
+        -- if all their names and crafting preconditions are allowed
         local isAllowed = true
         local rejectedRecords = {}
 
         local recordArray = packetReader.GetRecordDynamicArray(pid)
+        if #recordArray == 0 then
+            return
+        end
         local recordTable = {}
-        
-        if recordNumericalType ~= enumerations.recordType.ENCHANTMENT then            
-            for _, record in pairs(recordArray) do
-                if not logicHandler.IsNameAllowed(record.name) then
-                    isAllowed = false
 
-                    Players[pid]:Message("You are not allowed to create a record called " .. record.name .. "\n")
+        for _, record in ipairs(recordArray) do
+            if recordNumericalType ~= enumerations.recordType.ENCHANTMENT then
+                if type(record.name) ~= "string" or record.name == "" or not logicHandler.IsNameAllowed(record.name) then
+                    isAllowed = false
+                    table.insert(rejectedRecords, tostring(record.name))
+                    Players[pid]:Message("You are not allowed to create a record called " .. tostring(record.name) .. "\n")
+                end
+            end
+
+            if storeType == "potion" then
+                if (record.script ~= nil and record.script ~= "")
+                    or type(record.quantity) ~= "number" or record.quantity < 1 or record.quantity > 100
+                    or record.effects == nil or #record.effects < 1 or #record.effects > 8 then
+                    isAllowed = false
+                    table.insert(rejectedRecords, tostring(record.name))
+                end
+            elseif storeType == "spell" then
+                if type(record.cost) ~= "number" or record.cost <= 0
+                    or record.effects == nil or #record.effects < 1 or #record.effects > 8 then
+                    isAllowed = false
+                    table.insert(rejectedRecords, tostring(record.name))
+                end
+            elseif storeType == "enchantment" then
+                if type(record.clientsideEnchantmentId) ~= "string" or record.clientsideEnchantmentId == ""
+                    or record.effects == nil or #record.effects < 1 or #record.effects > 8 then
+                    isAllowed = false
+                    table.insert(rejectedRecords, "enchantment")
+                end
+            elseif isEnchantable then
+                if record.enchantmentId == nil
+                    or type(record.baseId) ~= "string" or record.baseId == ""
+                    or type(record.quantity) ~= "number" or record.quantity < 1 or record.quantity > 100
+                    or not inventoryHelper.containsItem(Players[pid].data.inventory, record.baseId) then
+                    isAllowed = false
+                    table.insert(rejectedRecords, tostring(record.name))
                 end
             end
         end
@@ -2914,18 +2991,6 @@ eventHandler.OnRecordDynamic = function(pid)
             mwnet.LogMessage(enumerations.log.INFO, "Rejected RecordDynamic from " .. logicHandler.GetChatName(pid) ..
                 " about " .. tableHelper.concatenateArrayValues(rejectedRecords, 1, ", "))
             return
-        end
-
-        local storeType = string.lower(tableHelper.getIndexByValue(enumerations.recordType, recordNumericalType))
-        local recordStore = RecordStores[storeType]
-        local isEnchantable
-
-        if recordStore == nil then
-            mwnet.LogMessage(enumerations.log.WARN, "Rejected RecordDynamic for invalid record store of type " ..
-                recordNumericalType)
-            return
-        else
-            isEnchantable = tableHelper.containsValue(config.enchantableRecordTypes, storeType)
         end
         
         local eventStatus = customEventHooks.triggerValidators("OnRecordDynamic", {pid, recordArray, storeType})
@@ -3048,9 +3113,8 @@ eventHandler.OnWorldMap = function(pid)
 
         local eventStatus = customEventHooks.triggerValidators("OnWorldMap", {pid, mapTileArray})
         if eventStatus.validDefaultHandler then
-            WorldInstance:SaveMapTiles(mapTileArray)
-
             if config.shareMapExploration == true then
+                WorldInstance:SaveMapTiles(mapTileArray)
                 mwnet.CopyReceivedWorldstateToStore()
 
                 -- Send this WorldMap packet to other players (sendToOthersPlayers is true),

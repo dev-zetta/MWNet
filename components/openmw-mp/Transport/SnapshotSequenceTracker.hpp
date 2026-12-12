@@ -12,7 +12,8 @@ namespace mwmp::transport
     class SnapshotSequenceTracker
     {
     public:
-        explicit SnapshotSequenceTracker(std::size_t maximumSubjects = 4096);
+        explicit SnapshotSequenceTracker(std::size_t maximumSubjects = 4096,
+            std::size_t maximumSubjectsPerConnection = 0);
 
         bool accept(TransportConnectionId connection, MessageLane lane, std::uint64_t subject,
             std::uint64_t sequence);
@@ -36,6 +37,7 @@ namespace mwmp::transport
         };
 
         const std::size_t mMaximumSubjects;
+        const std::size_t mMaximumSubjectsPerConnection;
         std::unordered_map<Key, std::uint64_t, KeyHash> mSequences;
     };
 }

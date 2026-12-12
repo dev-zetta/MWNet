@@ -9,24 +9,26 @@
 #include <iostream>
 #include <random>
 
+#include <sodium.h>
+#include <stdexcept>
+
 static std::string tempRandomString;
 static std::string tempHashString;
 
 const char* MiscellaneousFunctions::GenerateRandomString(unsigned int length)
 {
-    const std::string characters = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    constexpr unsigned int maximumLength = 4096;
+    if (length > maximumLength)
+        throw std::invalid_argument("GenerateRandomString length exceeds 4096 characters");
 
-    std::random_device randomDevice;
-    std::mt19937 generator(randomDevice());
-    std::uniform_int_distribution<std::mt19937::result_type> distribution(0, characters.size() - 1);
-    std::string randomString = "";
+    static constexpr char characters[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    constexpr std::uint32_t characterCount = sizeof(characters) - 1;
 
+    std::string randomString(length, '\0');
     for (std::size_t i = 0; i < length; ++i)
-    {
-        randomString += characters[distribution(generator)];
-    }
+        randomString[i] = characters[randombytes_uniform(characterCount)];
 
-    tempRandomString = randomString;
+    tempRandomString = std::move(randomString);
     return tempRandomString.c_str();
 }
 

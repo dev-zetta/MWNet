@@ -125,7 +125,7 @@ logicHandler.IsNameAllowed = function(inputName)
     if type(config.disallowedNameStrings) == "table" then
         for _, disallowedNameString in pairs(config.disallowedNameStrings) do
 
-            if string.find(string.lower(inputName), string.lower(disallowedNameString)) ~= nil then
+            if string.find(string.lower(inputName), string.lower(disallowedNameString), 1, true) ~= nil then
 
                 return false
             end
@@ -219,8 +219,9 @@ logicHandler.BanPlayer = function(pid, targetName)
 end
 
 logicHandler.UnbanPlayer = function(pid, targetName)
-    if tableHelper.containsValue(banList.playerNames, string.lower(targetName)) == true then
-        tableHelper.removeValue(banList.playerNames, string.lower(targetName))
+    local accountName = fileHelper.fixFilename(targetName)
+    if tableHelper.containsValue(banList.playerNames, string.lower(accountName)) == true then
+        tableHelper.removeValue(banList.playerNames, string.lower(accountName))
         SaveBanList()
 
         local targetPlayer = logicHandler.GetPlayerByName(targetName)

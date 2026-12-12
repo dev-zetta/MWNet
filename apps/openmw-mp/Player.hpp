@@ -15,6 +15,7 @@
 #include <components/openmw-mp/Base/BasePlayer.hpp>
 #include <components/openmw-mp/Mechanics/CharacterCreationAdmission.hpp>
 #include <components/openmw-mp/Packets/Player/PlayerPacket.hpp>
+#include <components/openmw-mp/Protocol/RateLimits.hpp>
 #include "Cell.hpp"
 #include "CellController.hpp"
 
@@ -88,8 +89,27 @@ public:
     mwmp::mechanics::CharacterCreationAdmission& characterCreation() noexcept { return mCharacterCreation; }
     const mwmp::mechanics::CharacterCreationAdmission& characterCreation() const noexcept { return mCharacterCreation; }
 
+    void setAuthenticatedAccountName(std::string name)
+    {
+        mAuthenticatedAccountName = std::move(name);
+        npc.mName = mAuthenticatedAccountName;
+    }
+    const std::string& authenticatedAccountName() const noexcept { return mAuthenticatedAccountName; }
+    bool markInitialBaseInfoBroadcasted() noexcept
+    {
+        if (mInitialBaseInfoBroadcasted)
+            return false;
+        mInitialBaseInfoBroadcasted = true;
+        return true;
+    }
+
+    bool consumeChatQuota() noexcept { return mChatRateLimiter.consume(); }
+
 private:
     mwmp::mechanics::CharacterCreationAdmission mCharacterCreation;
+    mwmp::protocol::ChatRateLimiter mChatRateLimiter;
+    std::string mAuthenticatedAccountName;
+    bool mInitialBaseInfoBroadcasted = false;
     CellController::TContainer cells;
     int loadState;
     int handshakeCounter;

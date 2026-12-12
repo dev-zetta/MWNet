@@ -109,7 +109,7 @@ void ActorList::addAiActor(BaseActor baseActor)
 void ActorList::addAiActor(const MWWorld::Ptr& actorPtr, const MWWorld::Ptr& targetPtr, unsigned int aiAction)
 {
     mwmp::BaseActor baseActor;
-    baseActor.refNum = actorPtr.getCellRef().getRefNum().mIndex;
+    baseActor.refNum = actorPtr.getCellRef().getRefNum().hasContentFile() ? actorPtr.getCellRef().getRefNum().mIndex : 0U;
     baseActor.mpNum = actorPtr.getCellRef().getMpNum();
     baseActor.aiAction = aiAction;
     baseActor.aiTarget = MechanicsHelper::getTarget(targetPtr);
@@ -140,7 +140,7 @@ void ActorList::addAttackActor(BaseActor baseActor)
 void ActorList::addAttackActor(const MWWorld::Ptr& actorPtr, const mwmp::Attack &attack)
 {
     mwmp::BaseActor baseActor;
-    baseActor.refNum = actorPtr.getCellRef().getRefNum().mIndex;
+    baseActor.refNum = actorPtr.getCellRef().getRefNum().hasContentFile() ? actorPtr.getCellRef().getRefNum().mIndex : 0U;
     baseActor.mpNum = actorPtr.getCellRef().getMpNum();
     baseActor.attack = attack;
     attackActors.push_back(baseActor);
@@ -309,13 +309,15 @@ void ActorList::sendActorsInCell(MWWorld::CellStore* cellStore)
     for (auto &ref : cellStore->getNpcs()->mList)
     {
         MWWorld::Ptr ptr(&ref, 0);
+        const unsigned int contentRefNum = ptr.getCellRef().getRefNum().hasContentFile()
+            ? ptr.getCellRef().getRefNum().mIndex : 0U;
 
-        // If this Ptr is lacking a unique index, ignore it
-        if (ptr.getCellRef().getRefNum().mIndex == 0 && ptr.getCellRef().getMpNum() == 0) continue;
+        // If this Ptr is lacking a unique index (including DedicatedPlayers), ignore it
+        if (contentRefNum == 0 && ptr.getCellRef().getMpNum() == 0) continue;
 
         BaseActor actor;
         actor.refId = ptr.getCellRef().getRefId().getRefIdString();
-        actor.refNum = ptr.getCellRef().getRefNum().mIndex;
+        actor.refNum = contentRefNum;
         actor.mpNum = ptr.getCellRef().getMpNum();
 
         addActor(actor);
@@ -324,13 +326,15 @@ void ActorList::sendActorsInCell(MWWorld::CellStore* cellStore)
     for (auto &ref : cellStore->getCreatures()->mList)
     {
         MWWorld::Ptr ptr(&ref, 0);
+        const unsigned int contentRefNum = ptr.getCellRef().getRefNum().hasContentFile()
+            ? ptr.getCellRef().getRefNum().mIndex : 0U;
 
         // If this Ptr is lacking a unique index, ignore it
-        if (ptr.getCellRef().getRefNum().mIndex == 0 && ptr.getCellRef().getMpNum() == 0) continue;
+        if (contentRefNum == 0 && ptr.getCellRef().getMpNum() == 0) continue;
 
         BaseActor actor;
         actor.refId = ptr.getCellRef().getRefId().getRefIdString();
-        actor.refNum = ptr.getCellRef().getRefNum().mIndex;
+        actor.refNum = contentRefNum;
         actor.mpNum = ptr.getCellRef().getMpNum();
 
         addActor(actor);

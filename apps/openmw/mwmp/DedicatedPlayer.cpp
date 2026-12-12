@@ -75,7 +75,8 @@ DedicatedPlayer::DedicatedPlayer(mwmp::transport::TransportConnectionId guid) : 
 
 DedicatedPlayer::~DedicatedPlayer()
 {
-
+    delete reference;
+    reference = nullptr;
 }
 
 void DedicatedPlayer::update(float dt)
@@ -609,12 +610,20 @@ void DedicatedPlayer::removeMarker()
 void DedicatedPlayer::createReference(const ESM::RefId& recId)
 {
     MWBase::World *world = MWBase::Environment::get().getWorld();
+    MWWorld::CellStore *cellStore = Main::get().getCellController()->getCellStore(cell);
+    if (cellStore == nullptr)
+    {
+        LOG_APPEND(TimedLog::LOG_WARN, "- Deferring reference creation for %s because cell %s does not exist locally",
+            npc.mName.c_str(), cell.getShortDescription().c_str());
+        return;
+    }
 
+    delete reference;
     reference = new MWWorld::ManualRef(world->getStore(), recId, 1);
 
     LOG_APPEND(TimedLog::LOG_INFO, "- Creating new reference pointer for %s", npc.mName.c_str());
 
-    ptr = world->placeObject(reference->getPtr(), Main::get().getCellController()->getCellStore(cell), position);
+    ptr = world->placeObject(reference->getPtr(), cellStore, position);
 
     ESM::CustomMarker mEditingMarker = Main::get().getGUIController()->createMarker(guid);
     marker = mEditingMarker;

@@ -11,6 +11,23 @@ namespace mwmp::discovery
     namespace
     {
         constexpr std::size_t maxStoredBytes = 16 * 1024 * 1024;
+        constexpr std::size_t maxChallengesPerSource = 256;
+        std::string canonicalSourceKey(const std::string& raw)
+        {
+            boost::system::error_code ec;
+            const auto parsed = boost::asio::ip::make_address(raw, ec);
+            if (ec)
+                return raw;
+            if (parsed.is_v4())
+                return parsed.to_v4().to_string();
+            const auto v6 = parsed.to_v6();
+            if (v6.is_v4_mapped())
+                return boost::asio::ip::make_address_v4(boost::asio::ip::v4_mapped, v6).to_string();
+            auto bytes = v6.to_bytes();
+            for (std::size_t index = 8; index < bytes.size(); ++index)
+                bytes[index] = 0;
+            return boost::asio::ip::address_v6(bytes).to_string() + "/64";
+        }
         void execute(sqlite3* db, const char* sql)
         {
             if (sqlite3_exec(db, sql, nullptr, nullptr, nullptr) != SQLITE_OK)
@@ -174,10 +191,11 @@ namespace mwmp::discovery
         execute(mDb, "PRAGMA incremental_vacuum(16)");
     }
     Reply Directory::handle(std::string_view method, std::string_view target, std::string_view body,
-        const std::string& source)
+        const std::string& rawSource)
     {
         maintain();
         if (body.size() > maximumBody || target.size() > 256) return error(413, "request too large");
+        const std::string source = canonicalSourceKey(rawSource);
         auto rate = mRates.find(source);
         if (rate == mRates.end())
         {
@@ -218,9 +236,18 @@ namespace mwmp::discovery
                     return error(400,"invalid challenge request");
                 Envelope e; e.publicKey = key;
                 if (mBlocks.contains({"identity",fingerprint(e).substr(8)})) return error(403,"identity blocked");
-                std::size_t perKey = 0;
-                for (const auto& [nonce,c] : mChallenges) { (void)nonce; if (c.key == key && c.source == source) ++perKey; }
-                if (mChallenges.size() >= 2048 || perKey >= 2) return error(429,"challenge limit exceeded");
+                std::size_t perKey = 0, perSource = 0;
+                for (const auto& [nonce,c] : mChallenges)
+                {
+                    (void)nonce;
+                    if (c.source == source)
+                    {
+                        ++perSource;
+                        if (c.key == key) ++perKey;
+                    }
+                }
+                if (mChallenges.size() >= 2048 || perKey >= 2 || perSource >= maxChallengesPerSource)
+                    return error(429,"challenge limit exceeded");
                 auto nonce = randomNonce();
                 mChallenges.emplace(nonce, Challenge{key,operation,source,mClock()+30});
                 Json result; result.put("nonce",nonce); return {200,result};
@@ -259,6 +286,7 @@ namespace mwmp::discovery
                     entry.checked = previous->second.checked; entry.retry = previous->second.retry;
                     entry.verified = previous->second.verified; entry.pending = previous->second.pending;
                     entry.generation = previous->second.generation;
+                    entry.failures = previous->second.failures;
                 }
                 else entry.generation = ++mGeneration;
                 store(id,entry);
@@ -280,7 +308,9 @@ namespace mwmp::discovery
             const auto& e = it->second;
             pending += e.pending;
             if (e.pending || e.retry > mClock() || (e.verified && e.checked+300 > mClock())) continue;
-            if (selected == mEntries.end() || e.checked < selected->second.checked)
+            if (selected == mEntries.end()
+                || (e.checked == 0 && selected->second.checked != 0)
+                || ((e.checked == 0) == (selected->second.checked == 0) && e.checked < selected->second.checked))
                 selected = it;
         }
         if (pending >= 2 || selected == mEntries.end()) return {};
@@ -293,8 +323,19 @@ namespace mwmp::discovery
         if (found == mEntries.end() || found->second.generation != job.generation) return;
         auto& entry = found->second;
         entry.pending = false; entry.verified = reachable;
-        entry.checked = mClock(); entry.retry = mClock()+30;
-        if (!reachable) ++mFailures;
+        entry.checked = mClock();
+        if (reachable)
+        {
+            entry.failures = 0;
+            entry.retry = entry.checked + 30;
+        }
+        else
+        {
+            ++mFailures;
+            const unsigned shift = std::min<unsigned>(entry.failures, 3U);
+            ++entry.failures;
+            entry.retry = entry.checked + static_cast<std::int64_t>(30U << shift);
+        }
     }
     Json Directory::metrics() const
     {

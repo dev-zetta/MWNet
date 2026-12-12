@@ -32,7 +32,7 @@ namespace mwmp::transport
 
     private:
         struct Impl;
-        std::unique_ptr<Impl> mImpl;
+        std::shared_ptr<Impl> mImpl;
     };
 }
 

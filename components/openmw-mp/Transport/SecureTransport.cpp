@@ -289,7 +289,7 @@ namespace mwmp::transport
                     }
                 }
                 if (existed)
-                    events.tryPush(std::move(event));
+                    events.pushDisconnected(event.connection, std::move(event.detail));
             }
             else if (event.type == TransportEventType::Message)
                 rawMessage(std::move(event.message));
@@ -656,8 +656,7 @@ namespace mwmp::transport
             if (pendingOutboundConnection == connection)
                 pendingOutboundConnection = {};
             transport->disconnect(connection);
-            events.tryPush(
-                { TransportEventType::Disconnected, connection, {}, std::move(detail) });
+            events.pushDisconnected(connection, std::move(detail));
         }
     };
 

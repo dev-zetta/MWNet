@@ -307,7 +307,16 @@ namespace  mwmp
         double mFatigueRecoveryPerEndurance = 0.02;
         double mSpellFatigueBase = 1;
         double mSpellFatigueMultiplier = 0;
+        struct PreviousAuthorityGrace
+        {
+            std::uint64_t owner = 0;
+            std::uint64_t leaseId = 0;
+            session::AuthorityLeaseManager::Clock::time_point until{};
+        };
+        std::unordered_map<std::string, PreviousAuthorityGrace> mPreviousCellAuthority;
         std::unordered_set<std::uint64_t> mAuthenticatedConnections;
+        std::unordered_map<std::string, std::uint64_t> mActiveAccounts;
+        std::unordered_map<std::uint64_t, std::string> mConnectionAccounts;
         std::unordered_map<std::uint64_t, unsigned int> mAuthorityViolations;
         std::unordered_map<std::uint64_t, unsigned int> mMovementViolations;
         std::unordered_map<std::uint64_t, unsigned int> mLifecycleViolations;

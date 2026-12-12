@@ -4,8 +4,10 @@
 
 namespace mwmp::transport
 {
-    SnapshotSequenceTracker::SnapshotSequenceTracker(std::size_t maximumSubjects)
+    SnapshotSequenceTracker::SnapshotSequenceTracker(std::size_t maximumSubjects,
+        std::size_t maximumSubjectsPerConnection)
         : mMaximumSubjects(maximumSubjects)
+        , mMaximumSubjectsPerConnection(maximumSubjectsPerConnection)
     {
     }
 
@@ -23,6 +25,27 @@ namespace mwmp::transport
                 return false;
             found->second = sequence;
             return true;
+        }
+
+        if (mMaximumSubjectsPerConnection > 0)
+        {
+            std::size_t connectionCount = 0;
+            auto evictCandidate = mSequences.end();
+            for (auto it = mSequences.begin(); it != mSequences.end(); ++it)
+            {
+                if (it->first.connection != connection)
+                    continue;
+                ++connectionCount;
+                if (it->first.lane == MessageLane::Actor
+                    && (evictCandidate == mSequences.end() || it->second < evictCandidate->second))
+                    evictCandidate = it;
+            }
+            if (connectionCount >= mMaximumSubjectsPerConnection)
+            {
+                if (evictCandidate == mSequences.end())
+                    return false;
+                mSequences.erase(evictCandidate);
+            }
         }
 
         if (mSequences.size() >= mMaximumSubjects)

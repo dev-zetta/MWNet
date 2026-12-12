@@ -39,6 +39,19 @@ namespace mwmp::transport
         return true;
     }
 
+    bool TransportQueue::pushDisconnected(TransportConnectionId connection, std::string detail)
+    {
+        if (!connection)
+            return false;
+        std::unique_lock lock(mMutex);
+        if (mClosed)
+            return false;
+        mEvents.push_back({ TransportEventType::Disconnected, connection, {}, std::move(detail) });
+        lock.unlock();
+        mChanged.notify_one();
+        return true;
+    }
+
     std::optional<TransportEvent> TransportQueue::tryPop()
     {
         std::scoped_lock lock(mMutex);

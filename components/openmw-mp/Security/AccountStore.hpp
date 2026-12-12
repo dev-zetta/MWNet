@@ -31,6 +31,7 @@ namespace mwmp::security
         bool isNewAccount = false;
         bool legacyMaterialRemoved = false;
         std::string detail;
+        std::string accountName;
 
         bool authenticated() const noexcept;
     };
@@ -47,11 +48,11 @@ namespace mwmp::security
 
     private:
         std::filesystem::path credentialPath(std::string_view canonicalName) const;
-        std::filesystem::path findLegacyPlayer(std::string_view canonicalName,
-            std::string& error) const;
+        std::filesystem::path findLegacyPlayer(std::string_view accountName,
+            std::string_view canonicalName, std::string& error) const;
         bool loadCredential(const std::filesystem::path& path,
             std::string_view canonicalName, AccountCredentials& credentials,
-            std::string& error) const;
+            std::string& storedAccountName, std::string& error) const;
         bool saveCredential(const std::filesystem::path& path,
             std::string_view accountName, const AccountCredentials& credentials,
             std::string& error) const;

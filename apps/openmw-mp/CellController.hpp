@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <components/esm/records.hpp>
 #include <components/openmw-mp/Base/BaseObject.hpp>
 #include <components/openmw-mp/Packets/Actor/ActorPacket.hpp>
@@ -45,6 +46,7 @@ private:
     static CellController *sThis;
     using OwnedCells = std::deque<std::unique_ptr<Cell>>;
     OwnedCells cells;
+    std::unordered_map<std::string, Cell*> cellsByDescription;
 };
 
 #endif //OPENMW_SERVERCELLCONTROLLER_HPP

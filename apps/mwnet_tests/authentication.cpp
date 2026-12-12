@@ -264,6 +264,23 @@ namespace
 
         EXPECT(store.authenticate("bad\nname", *password, true).status
             == AccountStoreStatus::InvalidAccountName);
+        EXPECT(store.authenticate("Admin ", *password, true).status
+            == AccountStoreStatus::InvalidAccountName);
+        EXPECT(store.authenticate(" Admin", *password, true).status
+            == AccountStoreStatus::InvalidAccountName);
+        EXPECT(store.authenticate("Admin.json", *password, true).status
+            == AccountStoreStatus::InvalidAccountName);
+        EXPECT(store.authenticate("Admin:1", *password, true).status
+            == AccountStoreStatus::InvalidAccountName);
+        EXPECT(store.authenticate("Admin/../../etc", *password, true).status
+            == AccountStoreStatus::InvalidAccountName);
+        EXPECT(store.authenticate("con", *password, true).status
+            == AccountStoreStatus::InvalidAccountName);
+        EXPECT(store.authenticate(std::string(36, 'a'), *password, true).status
+            == AccountStoreStatus::InvalidAccountName);
+        const auto storedCase = store.authenticate("new player", *password, false);
+        EXPECT(storedCase.authenticated());
+        EXPECT(storedCase.accountName == "New Player");
 
         std::error_code cleanupError;
         std::filesystem::remove_all(directory, cleanupError);
@@ -380,7 +397,20 @@ namespace
         result = service.authenticate(makeRequest("vivec", "secret", "private server"),
             "127.0.0.1");
         EXPECT(result.response.status == AuthenticationResponseStatus::Authenticated);
+        EXPECT(result.accountName == "Vivec");
         EXPECT(!result.isNewAccount);
+
+        AuthenticationLimits ipv6Limits;
+        ipv6Limits.preKdfBurst = 2.0;
+        ipv6Limits.preKdfAttemptsPerMinute = 1.0;
+        AuthenticationRateLimiter ipv6Limiter(ipv6Limits);
+        const auto t0 = AuthenticationRateLimiter::Clock::time_point{};
+        EXPECT(ipv6Limiter.begin("UserA", "2001:db8:1:2::1", t0)
+            == AuthenticationAttemptDecision::Allowed);
+        EXPECT(ipv6Limiter.begin("UserB", "2001:db8:1:2::9999", t0)
+            == AuthenticationAttemptDecision::Allowed);
+        EXPECT(ipv6Limiter.begin("UserC", "2001:0db8:0001:0002::ffff", t0)
+            == AuthenticationAttemptDecision::PreKdfRateLimited);
 
         const auto start = AuthenticationRateLimiter::Clock::time_point{};
         for (std::size_t attempt = 0; attempt < 5; ++attempt)

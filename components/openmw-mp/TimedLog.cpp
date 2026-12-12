@@ -10,39 +10,40 @@
 
 #include "TimedLog.hpp"
 
-std::unique_ptr<TimedLog> TimedLog::sTimedLog;
-
 TimedLog::TimedLog(int minimumLevel)
     : mLogLevel(minimumLevel)
 {
 
 }
 
+TimedLog& TimedLog::instance()
+{
+    static TimedLog log(LOG_INFO);
+    return log;
+}
+
 void TimedLog::Create(int logLevel)
 {
-    if (sTimedLog)
-        return;
-    sTimedLog.reset(new TimedLog(logLevel));
+    SetLevel(logLevel);
 }
 
 void TimedLog::Delete()
 {
-    sTimedLog.reset();
 }
 
 const TimedLog &TimedLog::Get()
 {
-    return *sTimedLog;
+    return instance();
 }
 
 int TimedLog::GetLevel()
 {
-    return sTimedLog->mLogLevel.load(std::memory_order_relaxed);
+    return instance().mLogLevel.load(std::memory_order_relaxed);
 }
 
 void TimedLog::SetLevel(int level)
 {
-    sTimedLog->mLogLevel.store(level, std::memory_order_relaxed);
+    instance().mLogLevel.store(level, std::memory_order_relaxed);
 }
 
 namespace

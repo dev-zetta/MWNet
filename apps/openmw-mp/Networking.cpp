@@ -200,6 +200,11 @@ std::optional<session::AuthorityLease> Networking::assignActorAuthority(
             && mAuthorityLeases.renew(current->cell, current->owner, current->leaseId, now)
                 == session::LeaseValidation::Valid)
             return mAuthorityLeases.find(cellDescription);
+        if (current->owner != owner.value)
+        {
+            mPreviousCellAuthority[cellDescription]
+                = { current->owner, current->leaseId, now + std::chrono::seconds(2) };
+        }
         mAuthorityLeases.release(current->cell, current->owner, current->leaseId);
     }
 
@@ -240,19 +245,33 @@ void Networking::renewActorAuthority(BaseActorList& actorList)
 
 bool Networking::validateActorAuthority(const BaseActorList& actorList)
 {
+    const auto now = session::AuthorityLeaseManager::Clock::now();
+    const std::string cellDescription = actorList.cell.getShortDescription();
     const auto validation = mAuthorityLeases.validateAndRenew(
-        actorList.cell.getShortDescription(), actorList.guid.value, actorList.authorityLeaseId,
-        session::AuthorityLeaseManager::Clock::now());
+        cellDescription, actorList.guid.value, actorList.authorityLeaseId, now);
     if (validation == session::LeaseValidation::Valid)
         return true;
 
     // A loading pause can leave authentic samples in flight after expiry.
     // Drop them, but do not treat an otherwise matching expired lease as forgery.
-    const auto previous = mAuthorityLeases.find(actorList.cell.getShortDescription());
+    const auto previous = mAuthorityLeases.find(cellDescription);
     if (validation == session::LeaseValidation::Expired && previous
         && previous->owner == actorList.guid.value
         && previous->leaseId == actorList.authorityLeaseId)
         return false;
+
+    if (const auto grace = mPreviousCellAuthority.find(cellDescription);
+        grace != mPreviousCellAuthority.end())
+    {
+        if (now <= grace->second.until
+            && grace->second.owner == actorList.guid.value
+            && grace->second.leaseId == actorList.authorityLeaseId)
+        {
+            return false;
+        }
+        if (now > grace->second.until)
+            mPreviousCellAuthority.erase(grace);
+    }
 
     const unsigned int violations = ++mAuthorityViolations[actorList.guid.value];
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN,
@@ -267,7 +286,15 @@ bool Networking::validateActorAuthority(const BaseActorList& actorList)
 bool Networking::releaseActorAuthority(const ESM::Cell& cell, mwmp::transport::TransportConnectionId owner,
     std::uint64_t leaseId)
 {
-    return mAuthorityLeases.release(cell.getShortDescription(), owner.value, leaseId);
+    const std::string cellDescription = cell.getShortDescription();
+    if (mAuthorityLeases.release(cellDescription, owner.value, leaseId))
+    {
+        mPreviousCellAuthority[cellDescription] = {
+            owner.value, leaseId, session::AuthorityLeaseManager::Clock::now() + std::chrono::seconds(2)
+        };
+        return true;
+    }
+    return false;
 }
 
 bool Networking::validatePlayerMovement(Player& player, const BasePlayer& incoming)
@@ -899,7 +926,10 @@ namespace
             const bool exists = ledger.snapshot(owner).has_value();
             const bool changesUnknownState
                 = *action != mwmp::mechanics::InventoryAction::Set && !exists;
-            if (!serverAuthored && changesUnknownState)
+            const bool overwritesSeededContainer
+                = *action == mwmp::mechanics::InventoryAction::Set && exists
+                && objectList.containerSubAction == mwmp::BaseObjectList::REPLY_TO_REQUEST;
+            if (!serverAuthored && (changesUnknownState || overwritesSeededContainer))
             {
                 result.decision = mwmp::mechanics::InventoryDecision::InvalidAction;
                 return result;
@@ -997,8 +1027,15 @@ bool Networking::validatePlayerItemUse(Player& player, const BasePlayer& incomin
 
 bool Networking::isDirectConsumableMagicItem(std::string_view itemId) const noexcept
 {
-    return mDirectConsumableMagicItems.contains(
-        Misc::StringUtils::lowerCase(itemId));
+    try
+    {
+        return mDirectConsumableMagicItems.contains(
+            Misc::StringUtils::lowerCase(itemId));
+    }
+    catch (...)
+    {
+        return false;
+    }
 }
 
 bool Networking::resolvePlayerItemUse(Player& player, std::string& rejectionReason)
@@ -1596,7 +1633,7 @@ bool Networking::validateObjectMutation(Player& player,
                     break;
                 }
                 mutations.push_back({ mechanics::ObjectMutationKind::Seed,
-                    canonicalStaticObject(object, cellDescription, player.guid.value) });
+                    canonicalStaticObject(object, cellDescription, 0) });
             }
             mutations.push_back(std::move(mutation));
         }
@@ -1675,7 +1712,7 @@ bool Networking::validateObjectActivation(Player& player,
                 break;
             }
             seeds.push_back({ mechanics::ObjectMutationKind::Seed,
-                canonicalStaticObject(object, cellDescription, player.guid.value) });
+                canonicalStaticObject(object, cellDescription, 0) });
         }
 
         if (complete)
@@ -5323,6 +5360,12 @@ bool Networking::reconcileActorStats(Player& player, BaseActorList& incoming)
             actor, cachedActor, existing, false);
         const auto profile = mActorMagicRegistry.find(Misc::StringUtils::lowerCase(
             cachedActor ? cachedActor->refId : actor.refId));
+        if (!existing && profile && profile->maximumHealth > 0)
+        {
+            state.maximumHealth = profile->maximumHealth;
+            state.health = std::clamp(state.health, 0.0, state.maximumHealth);
+            state.alive = state.health > 0;
+        }
         state.fatigueRecoveryPerSecond = std::min(mechanics::CombatResolver::MaximumStatValue,
             mFatigueRecoveryBase + (profile ? profile->endurance : 0) * mFatigueRecoveryPerEndurance);
         state.recoveringFatigue = state.recoveringFatigue || state.fatigue < state.maximumFatigue;
@@ -5365,10 +5408,17 @@ bool Networking::applyServerActorStats(BaseActorList& actorList)
 
         const mechanics::CombatantId id = actorCombatantId(actorList.cell, actor);
         const BaseActor* cachedActor = serverCell->getActor(actor.refNum, actor.mpNum);
+        const auto existing = mCombatResolver.find(id);
         mechanics::CombatantState state = actorCombatState(
-            actor, cachedActor, mCombatResolver.find(id), true);
+            actor, cachedActor, existing, true);
         const auto profile = mActorMagicRegistry.find(Misc::StringUtils::lowerCase(
             cachedActor ? cachedActor->refId : actor.refId));
+        if (!existing && profile && profile->maximumHealth > 0)
+        {
+            state.maximumHealth = profile->maximumHealth;
+            state.health = std::clamp(state.health, 0.0, state.maximumHealth);
+            state.alive = state.health > 0;
+        }
         state.fatigueRecoveryPerSecond = std::min(mechanics::CombatResolver::MaximumStatValue,
             mFatigueRecoveryBase + (profile ? profile->endurance : 0) * mFatigueRecoveryPerEndurance);
         state.recoveringFatigue = state.recoveringFatigue || state.fatigue < state.maximumFatigue;
@@ -5579,8 +5629,8 @@ bool Networking::resolvePlayerAttack(Player& player, std::string& rejectionReaso
     double targetEndurance = 0;
     if (targetPlayer)
         targetEndurance = effectiveCombatStat(targetPlayer->creatureStats.mAttributes, ESM::Attribute::Endurance);
-    else if (const auto profile = mActorMagicRegistry.find(Misc::StringUtils::lowerCase(targetActor->refId)))
-        targetEndurance = profile->endurance;
+    else if (const auto targetProfile = mActorMagicRegistry.find(Misc::StringUtils::lowerCase(targetActor->refId)))
+        targetEndurance = targetProfile->endurance;
     if (!configureUnarmedCombat(attackerId, targetId, unarmed,
             effectiveCombatStat(player.npcStats.mSkills, ESM::Skill::HandToHand), targetEndurance))
     {
@@ -5878,8 +5928,8 @@ bool Networking::resolveActorAttack(Player& player, BaseActorList& actorList,
     double targetEndurance = 0;
     if (targetPlayer)
         targetEndurance = effectiveCombatStat(targetPlayer->creatureStats.mAttributes, ESM::Attribute::Endurance);
-    else if (const auto profile = mActorMagicRegistry.find(Misc::StringUtils::lowerCase(targetActor->refId)))
-        targetEndurance = profile->endurance;
+    else if (const auto targetProfile = mActorMagicRegistry.find(Misc::StringUtils::lowerCase(targetActor->refId)))
+        targetEndurance = targetProfile->endurance;
     if (!configureUnarmedCombat(attackerId, targetId, unarmed,
             profile ? profile->handToHand : 0, targetEndurance))
     {
@@ -6467,14 +6517,31 @@ void Networking::processPlayerPacket(const transport::ReceivedApplicationPacket&
             kickPlayer(player->guid);
             return;
         }
-        myPacket->setPlayer(player);
-        myPacket->Read(packet.payload);
-        if (!myPacket->isPacketValid())
+        if (player->characterCreation().active())
         {
-            kickPlayer(player->guid);
-            return;
+            const std::string lockedName = player->authenticatedAccountName().empty()
+                ? player->npc.mName
+                : player->authenticatedAccountName();
+            myPacket->setPlayer(player);
+            myPacket->Read(packet.payload);
+            if (!myPacket->isPacketValid())
+            {
+                kickPlayer(player->guid);
+                return;
+            }
+            if (!lockedName.empty())
+                player->npc.mName = lockedName;
+            myPacket->setPlayer(player);
+            myPacket->Send(true);
         }
-        myPacket->Send(true);
+        else if (player->getLoadState() == Player::POSTLOADED && player->markInitialBaseInfoBroadcasted())
+        {
+            if (!player->authenticatedAccountName().empty())
+                player->npc.mName = player->authenticatedAccountName();
+            myPacket->setPlayer(player);
+            myPacket->Send(true);
+        }
+        return;
     }
 
     if (player->getLoadState() == Player::NOTLOADED)
@@ -6946,7 +7013,7 @@ void Networking::processTransportEvent(transport::TransportEvent event)
                 disconnectTransport(event.connection, "peer address is banned");
                 return;
             }
-            if (!mDispatcher.addConnection(event.connection))
+            if (!mDispatcher.addConnection(event.connection, false))
             {
                 disconnectTransport(event.connection, "server connection capacity reached");
                 return;
@@ -6985,6 +7052,12 @@ void Networking::processTransportEvent(transport::TransportEvent event)
                 static_cast<unsigned long long>(event.connection.value),
                 event.detail.c_str());
             disconnectPlayer(guid);
+            if (const auto active = mConnectionAccounts.find(event.connection.value);
+                active != mConnectionAccounts.end())
+            {
+                mActiveAccounts.erase(active->second);
+                mConnectionAccounts.erase(active);
+            }
             mAuthenticatedConnections.erase(event.connection.value);
             mReceiver.removeConnection(event.connection);
             mDispatcher.removeConnection(event.connection);
@@ -7053,6 +7126,7 @@ void Networking::processApplicationMessage(transport::TransportMessage message)
             disconnectTransport(message.connection, "spawn session transition failed");
             return;
         }
+        mDispatcher.setBroadcastReady(message.connection, true);
         try
         {
             Script::Call<Script::CallbackIdentity("OnPlayerConnect")>(player->getId());
@@ -7087,6 +7161,16 @@ void Networking::processAuthenticationMessage(transport::TransportMessage messag
     const std::string address = mEndpoint.peerAddress(message.connection)
         .value_or("connection-" + std::to_string(message.connection.value));
     auto result = mAuthentication.authenticate(std::move(request), address);
+    std::string canonicalAccount = Misc::StringUtils::lowerCase(result.accountName);
+    if (result.response.authenticated())
+    {
+        if (const auto existing = mActiveAccounts.find(canonicalAccount);
+            existing != mActiveAccounts.end() && existing->second != message.connection.value)
+        {
+            result.response.status = security::AuthenticationResponseStatus::Rejected;
+            result.response.message = "This account is already logged in.";
+        }
+    }
     if (!sendAuthenticationResponse(message.connection, result.response))
     {
         disconnectTransport(message.connection, "failed to send authentication result");
@@ -7101,7 +7185,7 @@ void Networking::processAuthenticationMessage(transport::TransportMessage messag
         disconnectTransport(message.connection, "authenticated player slot was missing");
         return;
     }
-    player->npc.mName = result.accountName;
+    player->setAuthenticatedAccountName(result.accountName);
     player->setHandshake();
 
     transport::TransportError error;
@@ -7111,6 +7195,8 @@ void Networking::processAuthenticationMessage(transport::TransportMessage messag
         disconnectTransport(message.connection, "authentication session transition failed");
         return;
     }
+    mActiveAccounts[canonicalAccount] = message.connection.value;
+    mConnectionAccounts[message.connection.value] = std::move(canonicalAccount);
     mAuthenticatedConnections.insert(message.connection.value);
     const unsigned short pid = player->getId();
     try

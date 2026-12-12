@@ -35,6 +35,7 @@ namespace mwmp::discovery
             Listing listing;
             std::int64_t expires = 0, checked = 0, retry = 0;
             std::uint64_t generation = 0;
+            unsigned failures = 0;
             bool verified = false, pending = false;
         };
         struct Challenge { std::string key, operation, source; std::int64_t expires; };

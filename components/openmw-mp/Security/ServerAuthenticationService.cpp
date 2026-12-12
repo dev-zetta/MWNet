@@ -87,7 +87,9 @@ namespace mwmp::security
         }
 
         mLimiter.recordSuccess(request.accountName, address);
-        result.accountName = std::move(request.accountName);
+        result.accountName = account.accountName.empty()
+            ? std::move(request.accountName)
+            : std::move(account.accountName);
         result.isNewAccount = account.isNewAccount;
         result.legacyMaterialRemoved = account.legacyMaterialRemoved;
         result.response.status = account.isNewAccount

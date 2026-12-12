@@ -801,7 +801,10 @@ namespace MWWorld
 
         bool operator()(const Ptr& ptr)
         {
-            if (ptr.getCellRef().getRefNum().mIndex == mRefNumToFind && ptr.getCellRef().getMpNum() == mMpNumToFind)
+            const unsigned int contentRefNum = ptr.getCellRef().getRefNum().hasContentFile()
+                ? ptr.getCellRef().getRefNum().mIndex
+                : 0U;
+            if (contentRefNum == mRefNumToFind && ptr.getCellRef().getMpNum() == mMpNumToFind)
             {
                 if (!mActorsOnly || ptr.getClass().isActor())
                 {

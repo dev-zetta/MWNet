@@ -11,8 +11,11 @@ import tarfile
 import tempfile
 import time
 
+import mwnet_temp
+
 
 def main():
+    mwnet_temp.configure_temp_environment()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archive', type=Path)
     parser.add_argument('--output-dir', type=Path, required=True)

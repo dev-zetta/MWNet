@@ -13,6 +13,11 @@ namespace mwmp
             BPP_INIT(ID_CHAT_MESSAGE)
         }
 
+        bool Validate(Player& player, const BasePlayer&) override
+        {
+            return player.consumeChatQuota();
+        }
+
         void Do(PlayerPacket &packet, Player &player) override
         {
             DEBUG_PRINTF(strPacketID.c_str());

@@ -355,6 +355,14 @@ void GUIServerBrowser::doConnect(bool registerAccount)
         return;
     }
 
+    if (mProbeRequest.valid())
+    {
+        mCancelProbe = true;
+        mProbeRequest.wait();
+        mProbeRequest = {};
+        mButtonPing->setEnabled(true);
+    }
+
     mStatusLabel->setCaption("Establishing encrypted session...");
     const std::string accountName = options.accountName;
     const bool connected = Main::connectTo(endpoint->host, endpoint->port, std::move(options));

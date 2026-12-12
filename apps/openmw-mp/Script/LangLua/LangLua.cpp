@@ -140,8 +140,19 @@ struct LuaFunctionDispatcher {
     inline static ReturnType Dispatch(lua_State*&& lua, Args&&... args) {
         // Retrieve function data
         constexpr ScriptFunctionMetadata const& functionData = ScriptFunctions::functions[FunctionIndex];
+        using ArgumentType = typename CharType<functionData.func.types[ArgIndex - 1]>::type;
+        if constexpr (std::is_same_v<ArgumentType, const char*>)
+        {
+            if (!lua_isstring(lua, static_cast<int>(ArgIndex)))
+                throw std::invalid_argument("expected string argument");
+        }
         // Retrieve argument from the Lua stack
-        auto argument = sol::stack::get<typename CharType<functionData.func.types[ArgIndex - 1]>::type>(lua, ArgIndex);
+        auto argument = sol::stack::get<ArgumentType>(lua, ArgIndex);
+        if constexpr (std::is_same_v<ArgumentType, const char*>)
+        {
+            if (argument == nullptr)
+                throw std::invalid_argument("expected non-null string argument");
+        }
         // Recursively dispatch the Lua function
         return LuaFunctionDispatcher<ArgIndex - 1, FunctionIndex>::template Dispatch<ReturnType>(
             std::forward<lua_State*>(lua), argument, std::forward<Args>(args)...);
@@ -464,7 +475,10 @@ boost::any LangLua::Call(const char *name, const char *argl, const std::vector<b
                 break;
 
             case 's':
-                sol::stack::push(lua, boost::any_cast<const char *>(args.at(index)));
+                if (args.at(index).type() == typeid(std::string))
+                    sol::stack::push(lua, boost::any_cast<const std::string&>(args.at(index)));
+                else
+                    sol::stack::push(lua, boost::any_cast<const char *>(args.at(index)));
                 break;
 
             case 'b':

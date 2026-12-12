@@ -16,22 +16,45 @@ namespace mwmp::transport
     {
     }
 
-    bool ApplicationPacketDispatcher::addConnection(TransportConnectionId connection)
+    bool ApplicationPacketDispatcher::addConnection(TransportConnectionId connection, bool broadcastReady)
     {
         if (!connection)
             return false;
         std::scoped_lock lock(mMutex);
         if (mConnections.contains(connection.value))
+        {
+            if (broadcastReady)
+                mBroadcastConnections.insert(connection.value);
+            else
+                mBroadcastConnections.erase(connection.value);
             return true;
+        }
         if (mConnections.size() >= mMaximumConnections)
             return false;
-        return mConnections.insert(connection.value).second;
+        const bool inserted = mConnections.insert(connection.value).second;
+        if (inserted && broadcastReady)
+            mBroadcastConnections.insert(connection.value);
+        return inserted;
+    }
+
+    void ApplicationPacketDispatcher::setBroadcastReady(TransportConnectionId connection, bool ready)
+    {
+        if (!connection)
+            return;
+        std::scoped_lock lock(mMutex);
+        if (!mConnections.contains(connection.value))
+            return;
+        if (ready)
+            mBroadcastConnections.insert(connection.value);
+        else
+            mBroadcastConnections.erase(connection.value);
     }
 
     void ApplicationPacketDispatcher::removeConnection(TransportConnectionId connection)
     {
         std::scoped_lock lock(mMutex);
         mConnections.erase(connection.value);
+        mBroadcastConnections.erase(connection.value);
     }
 
     bool ApplicationPacketDispatcher::contains(TransportConnectionId connection) const
@@ -103,8 +126,8 @@ namespace mwmp::transport
         std::vector<std::uint64_t> destinations;
         {
             std::scoped_lock lock(mMutex);
-            destinations.reserve(mConnections.size());
-            for (const std::uint64_t connection : mConnections)
+            destinations.reserve(mBroadcastConnections.size());
+            for (const std::uint64_t connection : mBroadcastConnections)
             {
                 if (!excluded || connection != excluded->value)
                     destinations.push_back(connection);
@@ -112,13 +135,22 @@ namespace mwmp::transport
         }
         std::ranges::sort(destinations);
 
+        TransportError firstError;
+        bool allSucceeded = true;
         for (const std::uint64_t destination : destinations)
         {
-            if (!sendOne(id, subject, TransportConnectionId{ destination }, payload, error))
-                return false;
+            TransportError peerError;
+            if (!sendOne(id, subject, TransportConnectionId{ destination }, payload, peerError))
+            {
+                if (allSucceeded)
+                {
+                    firstError = std::move(peerError);
+                    allSucceeded = false;
+                }
+            }
         }
-        error = {};
-        return true;
+        error = allSucceeded ? TransportError{} : std::move(firstError);
+        return allSucceeded;
     }
 
     bool ApplicationPacketDispatcher::sendOne(protocol::ApplicationPacketId id,

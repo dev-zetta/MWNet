@@ -17,7 +17,7 @@ Morrowind content, plugins and server-side Lua scripts are trusted inputs select
 
 ## Threats and controls
 
-| Threat | Required control | Current alpha status |
+| Threat | Required control | Current 1.0 status |
 | --- | --- | --- |
 | Malformed, truncated or oversized packets | Sticky fail-closed decoder, fixed-width fields, explicit limits and no partial destination mutation | Implemented across the protocol 13 packet boundary; client manifests now require exactly one checksum per file before server indexing; relevant regression, sanitizer and bounded fuzz evidence remain release requirements |
 | Spoofed player identity | Connection-bound sender identity; ignore client-supplied sender GUIDs | Implemented |
@@ -44,7 +44,7 @@ Morrowind content, plugins and server-side Lua scripts are trusted inputs select
 
 ## Residual risks and release gates
 
-The alpha has canonical combat, movement, inventory/equipment, container, object, active-effect, death/respawn and justice foundations, but some game-event provenance paths still require adversarial integration coverage before they can be treated as release evidence. Earlier fuzz, integration, persistence and paired-soak evidence is recorded in [the release gates](RELEASE_GATES.md); it applies to the revisions it tested. The maintainer-authorized [AI review](docs/release-evidence/2026-10-30-ai-review.md) records three corrected source findings and the inherited-licence assessment. Its regressions do not qualify the corrected candidate for stable publication: matching rendered/package and sustained-operation acceptance, plus applicable distribution material, remain required. Earlier acceptance retains its original source and scope.
+MWNet 1.0 implements canonical combat, movement, inventory/equipment, container, object, active-effect, death/respawn and justice controls on Linux x86_64, while Windows/macOS graphical qualification and populated multi-player load claims remain explicitly scoped in [the release gates](RELEASE_GATES.md). Earlier fuzz, integration, persistence, overnight and deployment evidence applies to the exact revisions recorded in `docs/release-evidence/`. The maintainer-authorized [AI review](docs/release-evidence/2026-10-30-ai-review.md) records the initial October 30 assessment and inherited-licence provenance; subsequent runtime and engine merges require updated regression and candidate verification under the same policy.
 
 Public discovery is included in the 1.0.0 scope and must be covered by the focused recorded security review before public deployment is accepted for stable use. The game and directory share the authorized AI review with explicit scope and limitations; this is not independent human approval. HTTPS authenticates the directory origin; a server-signed, bounded listing binds metadata to the existing game identity. A fresh, single-use challenge binds each mutation to the directory origin, operation, key and requesting source. The directory confirms identity and reachability through the encrypted handshake without accessing game accounts. This does not independently certify advertised protocol/content compatibility, server conduct or player counts; normal join checks remain authoritative.
 
