@@ -1,0 +1,149 @@
+{
+  "runtimeSourceCommit": "ab71d91a3cdadf3c580828175864ea6afca83704",
+  "version": "1.1.0",
+  "protocol": 13,
+  "openmwUpstreamBase": {
+    "branch": "openmw-52",
+    "commit": "6faeafe1b6",
+    "version": "0.52.0",
+    "luaApiRevision": 166
+  },
+  "status": "candidate-acceptance-passed-ci-and-publication-pending",
+  "releasePolicy": {
+    "policyDate": "2026-12-12",
+    "dockerIsolatedValidationReplacesLiveNucDeployment": true,
+    "liveNucDeploymentRequired": false,
+    "eightHourHardwareSoakRequired": false
+  },
+  "releaseAssets": [
+    {
+      "name": "MWNet-1.1.0-Linux-x86_64-client-server-ab71d91a3c.tar.gz",
+      "bytes": 196978757,
+      "sha256": "8e13f8026ed3d978b98814f1431cac207e0486182ca3234a9551843cc10fb7d9"
+    },
+    {
+      "name": "MWNet-1.1.0-source-ab71d91a3c.tar.gz",
+      "bytes": 9343012,
+      "sha256": "eebdc026e89b222497d7db9c9b7b9124c4a018a8e6e9ff25cfe7a0c7e574860f",
+      "verifiedGitBlobs": 4947,
+      "excludedGitlinks": [
+        "extern/breakpad"
+      ]
+    },
+    {
+      "name": "mwnet-source.spdx.json",
+      "bytes": 20249,
+      "sha256": "e75ac3d7deabf48f445e2bea58804858d92ffb2bf3f3e6d1d62a1e29b4320114",
+      "packages": 33
+    },
+    {
+      "name": "SHA256SUMS",
+      "bytes": 315,
+      "sha256": "57180e0a75600a18e4c5e32c1fbf0d06b966b220ed505c6764263bddb95cf08c"
+    }
+  ],
+  "package": {
+    "runtimeSourceCommit": "ab71d91a3cdadf3c580828175864ea6afca83704",
+    "version": "1.1.0",
+    "protocol": 13,
+    "archive": "build/post-merge-validation-ba1fa06eda/release-1.1.0/MWNet-1.1.0-Linux-x86_64-client-server-ab71d91a3c.tar.gz",
+    "archiveBytes": 196978757,
+    "archiveSha256": "8e13f8026ed3d978b98814f1431cac207e0486182ca3234a9551843cc10fb7d9",
+    "manifestSha256": "08641ac297bcdd55eae651b0a17d03157249b40a66431a91cd718a7aa28c8814",
+    "verifiedFiles": 469,
+    "noticeInputCount": 16,
+    "noticeBytes": 32340,
+    "nativeControlCasesPassed": 14,
+    "packageSmokePassed": true,
+    "binarySha256": {
+      "mwnet": "c9ea4e719956c634b97495c69a48ae74442d90a68b32bd558d6a4de68ca7d1c3",
+      "mwnet-server": "78fa81be0cedd7081ef5d58de9b0747d201c8d526c4fc8e5b6acec8512fc766b"
+    }
+  },
+  "native": {
+    "runtimeSourceCommit": "ab71d91a3cdadf3c580828175864ea6afca83704",
+    "builderImageId": "sha256:abbdee8b62e728bcb70828b84e0dff05c01a5c174667076e3af5d20e5c5a47fc",
+    "cases": [
+      {
+        "name": "mwnet-headless",
+        "seconds": 3.43,
+        "passed": true
+      },
+      {
+        "name": "mwnet-headless-idle-peers",
+        "seconds": 44.65,
+        "passed": true
+      },
+      {
+        "name": "mwnet-unit",
+        "seconds": 14.6,
+        "passed": true
+      },
+      {
+        "name": "mwnet-actor-packets",
+        "seconds": 0.01,
+        "passed": true
+      },
+      {
+        "name": "mwnet-magic-content",
+        "seconds": 0.01,
+        "passed": true
+      },
+      {
+        "name": "mwnet-persistence-fault",
+        "seconds": 0.03,
+        "passed": true
+      },
+      {
+        "name": "mwnet-discovery",
+        "seconds": 2.83,
+        "passed": true
+      }
+    ],
+    "passed": 7,
+    "binarySha256": {
+      "mwnet": "c9ea4e719956c634b97495c69a48ae74442d90a68b32bd558d6a4de68ca7d1c3",
+      "mwnet-server": "78fa81be0cedd7081ef5d58de9b0747d201c8d526c4fc8e5b6acec8512fc766b",
+      "mwnet-directory": "7a2f44acd98f36f79383161ef79d870589de92cdd4fd8fc79a3a281b4a240bde",
+      "mwnet-headless-integration": "5400f8d0c4c94e9c88e892602e816b59d96852a2951268771c5ad325a4382848",
+      "mwnet-tests": "2e497025c657ecfe0fb603c78b9cc14af1e7f276b81c4074708e40bd0f77f87f",
+      "mwnet-actor-packet-tests": "21ac1381552181aacbec17d446f66b9a870f02e15e05e33ad07297568dcb9372",
+      "mwnet-magic-content-tests": "4ba8acf879792ccce1a6cdd8fb6e89c27ae982095c1491cc61385c0a6805c78e",
+      "mwnet-persistence-fault": "65fd1160571355dbc4cbcc53b828c6913a877d53d4921ec1f908cc42f29242ed",
+      "mwnet-discovery-tests": "df57078870ac91aa56ac12dafa84884dc45cff8ae3c09f115d321be7a1712e96"
+    }
+  },
+  "renderedGameplay": {
+    "outcome": "pass",
+    "receipt": "build/post-merge-validation-ba1fa06eda/rendered-gameplay-1.1.0-run2/gameplay-receipt.json",
+    "receiptSha256": "520db0d847d9d8ff05bb311353ec0563d68f1415224177015382bdd566848ba8",
+    "casesPassed": 10,
+    "positiveNativeAssertions": 130,
+    "durationSeconds": 65.507,
+    "peakContainerMemoryBytes": 1351237632,
+    "preservedPriorAttempt": {
+      "directory": "build/post-merge-validation-ba1fa06eda/rendered-gameplay-1.1.0",
+      "receiptSha256": "2ee101d1173f95c346da50e6eca1700fb3710cbfcfbcfbb3e76c2f0f0fac46f4",
+      "cause": "Non-deterministic second patrolling Seyda Neen guard opened arrest dialogue during fist-combat loop"
+    }
+  },
+  "dockerSoakPreflight": {
+    "status": "preflight-pass",
+    "receipt": "build/post-merge-validation-ba1fa06eda/overnight-preflight-1.1.0/result.json",
+    "receiptSha256": "539b75bb40ea95103dc241ac67e93b11517ccbf45a23daa9b3ab15765f95d132",
+    "requestedSeconds": 60,
+    "elapsedSeconds": 128.243,
+    "supervisorWorkloadWallSeconds": 128.127,
+    "clients": 16,
+    "simulatedLatencyMilliseconds": 75,
+    "simulatedPacketLossPercent": 2,
+    "directoryOutagesObserved": 5,
+    "directorySuccessfulChurnCycles": 24,
+    "cleanupAccepted": true,
+    "oomEventsDuringRun": {
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    }
+  }
+}

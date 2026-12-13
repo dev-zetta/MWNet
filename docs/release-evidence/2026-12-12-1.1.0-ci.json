@@ -1,0 +1,105 @@
+{
+  "scope": "Actual terminal CI outcome for frozen 1.1.0 runtime source; build/native/security/package evidence does not qualify Windows/macOS graphical gameplay or licensing delivery",
+  "runs": [
+    {
+      "scope": "Frozen 1.1.0 stable runtime source",
+      "headSha": "ab71d91a3cdadf3c580828175864ea6afca83704",
+      "runId": 48989347530,
+      "url": "https://github.com/dev-zetta/MWNet/actions/runs/48989347530",
+      "createdAt": "2026-12-12T15:06:14Z",
+      "checkedUtc": "2026-12-12T16:45:00+00:00",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "protocol-security-fuzz-smoke",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-12T15:06:17Z",
+          "completedAt": "2026-12-12T15:07:44Z",
+          "url": "https://github.com/dev-zetta/MWNet/actions/runs/48989347530/job/150680040750"
+        },
+        {
+          "name": "Ubuntu",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-12T15:06:17Z",
+          "completedAt": "2026-12-12T15:51:57Z",
+          "url": "https://github.com/dev-zetta/MWNet/actions/runs/48989347530/job/150680040826"
+        },
+        {
+          "name": "SourceChecks",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-12T15:06:17Z",
+          "completedAt": "2026-12-12T15:06:43Z",
+          "url": "https://github.com/dev-zetta/MWNet/actions/runs/48989347530/job/150680040887"
+        },
+        {
+          "name": "protocol-clang-asan-ubsan",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-12T15:06:17Z",
+          "completedAt": "2026-12-12T15:07:04Z",
+          "url": "https://github.com/dev-zetta/MWNet/actions/runs/48989347530/job/150680040941"
+        },
+        {
+          "name": "protocol-clang-tsan",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-12T15:06:17Z",
+          "completedAt": "2026-12-12T15:06:56Z",
+          "url": "https://github.com/dev-zetta/MWNet/actions/runs/48989347530/job/150680040994"
+        },
+        {
+          "name": "MacOS (macos-26-intel) / macos-26-intel",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-12T15:06:19Z",
+          "completedAt": "2026-12-12T16:43:22Z",
+          "url": "https://github.com/dev-zetta/MWNet/actions/runs/48989347530/job/150680041013"
+        },
+        {
+          "name": "protocol-gcc-none",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-12T15:06:17Z",
+          "completedAt": "2026-12-12T15:07:00Z",
+          "url": "https://github.com/dev-zetta/MWNet/actions/runs/48989347530/job/150680041033"
+        },
+        {
+          "name": "protocol-clang-none",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-12T15:06:17Z",
+          "completedAt": "2026-12-12T15:06:58Z",
+          "url": "https://github.com/dev-zetta/MWNet/actions/runs/48989347530/job/150680041081"
+        },
+        {
+          "name": "protocol-msvc",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-12T15:06:17Z",
+          "completedAt": "2026-12-12T15:08:16Z",
+          "url": "https://github.com/dev-zetta/MWNet/actions/runs/48989347530/job/150680041163"
+        },
+        {
+          "name": "MacOS (macos-26) / macos-26",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-12T15:06:17Z",
+          "completedAt": "2026-12-12T15:55:32Z",
+          "url": "https://github.com/dev-zetta/MWNet/actions/runs/48989347530/job/150680041298"
+        },
+        {
+          "name": "Windows (2022) / windows-2022",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-12T15:06:20Z",
+          "completedAt": "2026-12-12T16:25:02Z",
+          "url": "https://github.com/dev-zetta/MWNet/actions/runs/48989347530/job/150680041360"
+        }
+      ]
+    }
+  ]
+}

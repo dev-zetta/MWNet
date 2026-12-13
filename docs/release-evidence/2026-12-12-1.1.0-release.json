@@ -1,0 +1,61 @@
+{
+  "scope": "Published Linux x86_64 stable 1.1.0 release, exact source tag and unauthenticated public HTTPS download verification",
+  "checkedUtc": "2026-12-13T23:07:05.488704+00:00",
+  "releaseId": 480894841,
+  "url": "https://github.com/dev-zetta/MWNet/releases/tag/v1.1.0",
+  "tag": "v1.1.0",
+  "targetCommit": "ab71d91a3cdadf3c580828175864ea6afca83704",
+  "version": "1.1.0",
+  "protocol": 13,
+  "draft": false,
+  "prerelease": false,
+  "latest": true,
+  "publishedAt": "2026-12-13T23:06:03Z",
+  "publicApiVerifiedWithoutAuthentication": true,
+  "publicDownloadsVerifiedWithoutAuthentication": true,
+  "allAssetHashesVerified": true,
+  "downloadedChecksumFileValidated": true,
+  "assets": [
+    {
+      "name": "MWNet-1.1.0-Linux-x86_64-client-server-ab71d91a3c.tar.gz",
+      "url": "https://github.com/dev-zetta/MWNet/releases/download/v1.1.0/MWNet-1.1.0-Linux-x86_64-client-server-ab71d91a3c.tar.gz",
+      "bytes": 196978757,
+      "sha256": "8e13f8026ed3d978b98814f1431cac207e0486182ca3234a9551843cc10fb7d9",
+      "githubDigest": "sha256:8e13f8026ed3d978b98814f1431cac207e0486182ca3234a9551843cc10fb7d9",
+      "verified": true
+    },
+    {
+      "name": "MWNet-1.1.0-source-ab71d91a3c.tar.gz",
+      "url": "https://github.com/dev-zetta/MWNet/releases/download/v1.1.0/MWNet-1.1.0-source-ab71d91a3c.tar.gz",
+      "bytes": 9343012,
+      "sha256": "eebdc026e89b222497d7db9c9b7b9124c4a018a8e6e9ff25cfe7a0c7e574860f",
+      "githubDigest": "sha256:eebdc026e89b222497d7db9c9b7b9124c4a018a8e6e9ff25cfe7a0c7e574860f",
+      "verified": true
+    },
+    {
+      "name": "mwnet-source.spdx.json",
+      "url": "https://github.com/dev-zetta/MWNet/releases/download/v1.1.0/mwnet-source.spdx.json",
+      "bytes": 20249,
+      "sha256": "e75ac3d7deabf48f445e2bea58804858d92ffb2bf3f3e6d1d62a1e29b4320114",
+      "githubDigest": "sha256:e75ac3d7deabf48f445e2bea58804858d92ffb2bf3f3e6d1d62a1e29b4320114",
+      "verified": true
+    },
+    {
+      "name": "SHA256SUMS",
+      "url": "https://github.com/dev-zetta/MWNet/releases/download/v1.1.0/SHA256SUMS",
+      "bytes": 315,
+      "sha256": "57180e0a75600a18e4c5e32c1fbf0d06b966b220ed505c6764263bddb95cf08c",
+      "githubDigest": "sha256:57180e0a75600a18e4c5e32c1fbf0d06b966b220ed505c6764263bddb95cf08c",
+      "verified": true
+    }
+  ],
+  "runtimeSourceCommit": "ab71d91a3cdadf3c580828175864ea6afca83704",
+  "supportedPlatform": "Linux x86_64 stable client/server",
+  "stablePromotion": true,
+  "dockerValidationReplacesLiveNucDeployment": true,
+  "validationReferences": {
+    "aiReview": "2026-12-12-1.1.0-ai-review.md",
+    "candidate": "2026-12-12-1.1.0-candidate.md",
+    "ci": "2026-12-12-1.1.0-ci.md"
+  }
+}
