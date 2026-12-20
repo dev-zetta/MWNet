@@ -50,7 +50,13 @@ namespace mwmp::discovery
     std::string writeJson(const Json& json);
     void requireFields(const Json& json, std::initializer_list<std::string_view> fields);
     std::string scalar(const Json& json, const char* key, std::size_t maximum);
+    struct EndpointUrl
+    {
+        std::string origin;
+        std::string basePath;
+    };
     bool validOrigin(std::string_view origin);
+    EndpointUrl parseDirectoryUrl(std::string_view url);
     bool publicAddress(std::string_view address);
 }
 #endif

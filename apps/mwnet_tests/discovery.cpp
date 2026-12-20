@@ -196,6 +196,15 @@ namespace
         rejects([&]{ encode(invalidText); });
         Directory production((f.root/"public.db").string(),origin,[&]{return now;});
         check(submit(production,announcement(production,f)).status == 400,"private production registration");
+        const auto rootUrl = parseDirectoryUrl("https://directory.example.com");
+        check(rootUrl.origin == "https://directory.example.com" && rootUrl.basePath == "/v1", "root directory URL");
+        const auto unifiedUrl = parseDirectoryUrl("https://master.example.com:8788/v1/games/mwnet/discovery");
+        check(unifiedUrl.origin == "https://master.example.com:8788"
+            && unifiedUrl.basePath == "/v1/games/mwnet/discovery", "path-scoped unified master URL");
+        rejects([]{ (void)parseDirectoryUrl("http://master.example.com/v1/games/mwnet/discovery"); });
+        rejects([]{ (void)parseDirectoryUrl("https://master.example.com/v1/games/mwnet/discovery/"); });
+        rejects([]{ (void)parseDirectoryUrl("https://master.example.com/v1/../discovery"); });
+        rejects([]{ (void)parseDirectoryUrl("https://master.example.com/v1/discovery?foo=bar"); });
         std::cout << "discovery protocol, leases, restart, restore, replay, limits and address policy passed\n";
     }
     struct Game

@@ -17,10 +17,13 @@ hostname = My MWNet server
 
 [Discovery]
 announce = true
-directoryUrl = https://directory.your-domain.example
+# Standalone mwnet-directory origin OR unified game-master-server path:
+directoryUrl = https://master.your-domain.example/v1/games/mwnet/discovery
 publicAddress = YOUR_PUBLIC_NUMERIC_IP
 publicPort = 25565
 ```
+
+When using the unified [`game-master-server`](https://github.com/dev-zetta/game-master-server) `mwnet` plugin, set `Discovery/directoryUrl` to `https://<your-host>/v1/games/mwnet/discovery` in both `mwnet-server.cfg` and `mwnet-client.cfg`. Envelopes remain cryptographically bound to the HTTPS origin (`https://<your-host>`) with identical Ed25519 signing, single-use challenges, and binary listing verification, while verified servers are also projected into the unified `/v1/games/mwnet/directory` and `/v1/games/mwnet/servers` endpoints. Standalone `mwnet-directory` origins (`https://directory.your-domain.example`, defaulting to `/v1`) remain supported.
 
 The public address must be a globally routable numeric IPv4 or IPv6 address; configure any required UDP forwarding separately. Announcement hostnames are intentionally unsupported in v1, which removes DNS rebinding and resolver stalls from endpoint verification. Direct-connect hostnames remain supported. Invalid announcement configuration disables discovery with a log message while the game server continues running. Private/local game servers do not announce automatically. For an isolated graphical test only, `Discovery/localTest = true` permits a loopback game address and a loopback HTTPS directory origin; the directory must also explicitly use `--local-test`. It does not permit announcing private endpoints to a remote public directory.
 

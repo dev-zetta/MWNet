@@ -178,6 +178,27 @@ namespace mwmp::discovery
         return authority.find_first_of("/\\?#@ \t\r\n") == std::string_view::npos
             && std::all_of(authority.begin(), authority.end(), [](unsigned char c) { return c >= 33 && c < 127; });
     }
+    EndpointUrl parseDirectoryUrl(std::string_view url)
+    {
+        require(url.starts_with("https://") && url.size() <= 300 && url.size() > 8,
+            "directory must be an HTTPS URL");
+        const auto slash = url.find('/', 8);
+        if (slash == std::string_view::npos)
+        {
+            require(validOrigin(url), "invalid directory HTTPS origin");
+            return { std::string(url), "/v1" };
+        }
+        const auto origin = url.substr(0, slash);
+        const auto path = url.substr(slash);
+        require(validOrigin(origin), "invalid directory HTTPS origin");
+        require(path.size() >= 2 && path.back() != '/' && path.find("//") == std::string_view::npos
+            && path.find("..") == std::string_view::npos
+            && std::all_of(path.begin(), path.end(), [](char c) {
+                return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                    || c == '/' || c == '-' || c == '_' || c == '.'; }),
+            "invalid directory HTTPS path");
+        return { std::string(origin), std::string(path) };
+    }
     std::vector<unsigned char> signingBytes(const Envelope& e)
     {
         require(validOrigin(e.origin), "directory must be an HTTPS origin without a path");

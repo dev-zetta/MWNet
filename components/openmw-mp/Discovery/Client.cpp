@@ -31,13 +31,14 @@ namespace mwmp::discovery
     HttpResult request(const HttpOptions& o, std::string_view method, std::string_view path,
         std::string_view body, const std::atomic_bool& cancel)
     {
-        if (!validOrigin(o.origin) || !path.starts_with("/v1/") || body.size() > maximumBody)
+        const auto endpoint = parseDirectoryUrl(o.origin);
+        if (!path.starts_with('/') || path.find("..") != std::string_view::npos || body.size() > maximumBody)
             throw std::invalid_argument("invalid directory HTTPS request");
         static CurlGlobal global;
         (void)global;
         std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), curl_easy_cleanup);
         if (!curl) throw std::runtime_error("HTTPS allocation failed");
-        const std::string url = o.origin + std::string(path), verb(method);
+        const std::string url = endpoint.origin + std::string(path), verb(method);
         HttpResult result;
         auto* headers = curl_slist_append(nullptr, "Content-Type: application/json");
         if (!headers) throw std::runtime_error("HTTPS header allocation failed");
@@ -72,11 +73,12 @@ namespace mwmp::discovery
     }
     Page fetch(const HttpOptions& options, std::string_view cursor, const std::atomic_bool& cancel)
     {
+        const auto endpoint = parseDirectoryUrl(options.origin);
         if (cursor.size() > 64 || !std::all_of(cursor.begin(), cursor.end(), [](char c) {
             return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z')
                 || (c >= 'A' && c <= 'Z') || c == '-' || c == '_'; }))
             throw std::invalid_argument("invalid directory cursor");
-        auto response = request(options, "GET", "/v1/servers?after=" + std::string(cursor), {}, cancel);
+        auto response = request(options, "GET", endpoint.basePath + "/servers?after=" + std::string(cursor), {}, cancel);
         if (response.status != 200) throw std::runtime_error("Directory unavailable (HTTP " + std::to_string(response.status) + ")");
         auto json = parseJson(response.body);
         requireFields(json, {"servers", "next"});
@@ -92,7 +94,7 @@ namespace mwmp::discovery
             const auto id = fingerprint(envelope).substr(8);
             if (id <= previous) throw std::runtime_error("unordered or duplicate directory identity");
             previous = id;
-            page.servers.push_back({ verify(envelope, options.origin), fingerprint(envelope) });
+            page.servers.push_back({ verify(envelope, endpoint.origin), fingerprint(envelope) });
         }
         if (!page.next.empty() && (page.servers.empty() || page.next != previous))
             throw std::runtime_error("invalid directory continuation");
@@ -101,9 +103,10 @@ namespace mwmp::discovery
     std::string challenge(const HttpOptions& options, std::string_view publicKey,
         std::string_view operation, const std::atomic_bool& cancel)
     {
+        const auto endpoint = parseDirectoryUrl(options.origin);
         Json body;
         body.put("publicKey", publicKey); body.put("operation", operation);
-        auto response = request(options, "POST", "/v1/challenges", writeJson(body), cancel);
+        auto response = request(options, "POST", endpoint.basePath + "/challenges", writeJson(body), cancel);
         if (response.status != 200) throw std::runtime_error("Directory challenge rejected (HTTP " + std::to_string(response.status) + ")");
         auto json = parseJson(response.body);
         requireFields(json, {"nonce"});
@@ -113,8 +116,9 @@ namespace mwmp::discovery
     }
     unsigned publish(const HttpOptions& options, const Envelope& envelope, const std::atomic_bool& cancel)
     {
+        const auto endpoint = parseDirectoryUrl(options.origin);
         auto response = request(options, envelope.operation == "withdraw" ? "DELETE" : "PUT",
-            "/v1/servers/" + fingerprint(envelope).substr(8), writeJson(toJson(envelope)), cancel);
+            endpoint.basePath + "/servers/" + fingerprint(envelope).substr(8), writeJson(toJson(envelope)), cancel);
         if (response.status != 200 && response.status != 202)
             throw std::runtime_error("Directory announcement rejected (HTTP " + std::to_string(response.status) + ")");
         return response.status;
@@ -122,7 +126,7 @@ namespace mwmp::discovery
     Announcer::Announcer(HttpOptions options, security::ServerIdentity identity, Listing listing)
         : mOptions(std::move(options)), mIdentity(std::move(identity)), mListing(std::move(listing))
     {
-        if (!validOrigin(mOptions.origin)) throw std::invalid_argument("invalid directory origin");
+        (void)parseDirectoryUrl(mOptions.origin);
         (void)encode(mListing);
         mThread = std::thread([this] { run(); });
     }
@@ -153,8 +157,9 @@ namespace mwmp::discovery
             unsigned wait = delay;
             try
             {
+                const auto endpoint = parseDirectoryUrl(mOptions.origin);
                 auto nonce = challenge(mOptions, hex(mIdentity.publicKey()), "announce", mStop);
-                auto status = publish(mOptions, sign(mIdentity, listing, mOptions.origin, "announce", nonce), mStop);
+                auto status = publish(mOptions, sign(mIdentity, listing, endpoint.origin, "announce", nonce), mStop);
                 { std::lock_guard lock(mMutex); mStatus = status == 200 ? "listed" : "verification pending"; }
                 delay = 5;
                 wait = 60;

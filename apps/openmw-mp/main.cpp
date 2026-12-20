@@ -437,7 +437,8 @@ int main(int argc, char *argv[])
                 listing.host = mgr.getOrDefault<std::string>("publicAddress", "Discovery", "");
                 if (localTest)
                 {
-                    const auto& origin = options.origin;
+                    const auto parsedUrl = discovery::parseDirectoryUrl(options.origin);
+                    const auto& origin = parsedUrl.origin;
                     const bool loopbackOrigin = origin == "https://localhost" || origin.starts_with("https://localhost:")
                         || origin == "https://127.0.0.1" || origin.starts_with("https://127.0.0.1:")
                         || origin == "https://[::1]" || origin.starts_with("https://[::1]:");
